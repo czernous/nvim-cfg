@@ -24,6 +24,11 @@ vim.opt.fillchars:append({ eob = ' ' })
 vim.g.loaded_netrwPlugin = 1
 vim.g.loaded_netrw = 1
 
+-- A project may bring its own settings in a `.nvim.lua` at its root (for example a
+-- language server only that project uses). Neovim asks once whether to trust each
+-- file and remembers the answer (`:trust`), so nothing runs unreviewed.
+vim.opt.exrc = true
+
 vim.opt.undofile = true        -- undo history survives closing the file
 vim.opt.ignorecase = true      -- searching ignores case...
 vim.opt.smartcase = true       -- ...unless you type a capital letter
