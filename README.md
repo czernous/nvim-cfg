@@ -229,7 +229,7 @@ Two jobs on GitHub keep the config on the newest versions without breaking it.
 
 | Job | When | What it does |
 |---|---|---|
-| `checks` | every push, or by hand | On a clean Ubuntu machine: newest stable Neovim, plugins at the `lazy-lock.json` commits, then all checks and tripwires. Separately: evaluates the flake, builds the Nix package and starts it. |
+| `checks` | every push, every day on the main branch, or by hand | On a clean Ubuntu machine: newest stable Neovim, plugins at the `lazy-lock.json` commits, then all checks and tripwires. Separately: evaluates the flake, builds the Nix package and starts it. |
 | `update` | Mondays 05:17 UTC, or by hand | Moves every plugin to its newest commit and nixpkgs to its newest revision, puts that on the branch `updates/auto`, and runs `checks` on it. |
 
 What `update` does with the result:

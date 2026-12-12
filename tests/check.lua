@@ -1887,7 +1887,9 @@ check.global('health_lists_tools', function()
     end
     dirs[#dirs + 1] = d
   end
+  -- Neovim 0.13 writes the report after the command returns: wait until it is there.
   local out = vim.system({ vim.v.progpath, '--headless', '-n', '-c', 'checkhealth czernous',
+    '-c', 'lua vim.wait(20000, function() return vim.api.nvim_buf_line_count(0) > 1 end, 50)',
     '-c', "lua io.stdout:write(table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\\n'))", '-c', 'qa!' },
     { text = true, cwd = root, env = { PATH = table.concat(dirs, ':') } }):wait(40000)
   local text = (out.stdout or '') .. (out.stderr or '')
