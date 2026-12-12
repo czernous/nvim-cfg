@@ -85,7 +85,11 @@ function M.show(started_on_folder)
     local listing = vim.api.nvim_get_current_buf()
     -- Only when Neovim is still showing that folder: if a command on the command
     -- line opened something else (`nvim . +Oil`, a session), leave it alone.
-    if vim.bo[listing].buftype ~= '' or vim.fn.isdirectory(vim.api.nvim_buf_get_name(listing)) == 0 then return end
+    -- Neovim's own folder buffer counts as "still showing that folder": an empty
+    -- buftype up to 0.12, and from 0.13 its built-in listing (filetype "directory",
+    -- buftype "nowrite").
+    local own_listing = vim.bo[listing].buftype == '' or vim.bo[listing].filetype == 'directory'
+    if not own_listing or vim.fn.isdirectory(vim.api.nvim_buf_get_name(listing)) == 0 then return end
     vim.cmd('silent! %argdelete')
     vim.cmd('enew')
     pcall(vim.api.nvim_buf_delete, listing, { force = true })

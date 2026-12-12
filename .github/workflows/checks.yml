@@ -5,12 +5,18 @@
 #   nix     the flake: evaluates it, builds the self-contained package and
 #           starts it. (Nix on an Ubuntu runner, not a NixOS machine.)
 #
-# Runs on every push, by hand (Actions > checks > Run workflow), and from
-# update.yml, which uses it to test a proposed update before offering it.
+# Runs on every push, by hand (Actions > checks > Run workflow), from update.yml,
+# which uses it to test a proposed update before offering it, and every day on the
+# main branch as it is: a new stable Neovim is tested against the config within a
+# day of its release, not only at the weekly update. (0.13 changed how a folder is
+# opened and how :checkhealth reports; the machine was upgraded before the weekly
+# run.) A failed scheduled run is reported by GitHub to whoever last changed it.
 name: checks
 
 on:
   push:
+  schedule:
+    - cron: '43 4 * * *' # every day 04:43 UTC
   workflow_dispatch:
   workflow_call:
     inputs:

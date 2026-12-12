@@ -72,6 +72,28 @@ local function install_then_start(lang, buf)
   return true
 end
 
+--- Start syntax highlighting for `buf`, whose filetype is `filetype`: with the managed
+--- parser, a legacy one, or after installing it.
+---@param buf integer
+---@param filetype string
+function M.attach(buf, filetype)
+  -- Neovim's own folder listing (0.13: filetype "directory") is not a language.
+  if filetype == 'directory' then return end
+  local lang = vim.treesitter.language.get_lang(filetype)
+  if not lang then return end
+  if managed[lang] then start(buf); return end
+  if vim.bo[buf].buftype ~= '' then return end
+  -- A legacy parser alone does not supply the plugin's current queries.
+  if install_then_start(lang, buf) then return end
+  if vim.treesitter.language.add(lang) then
+    start(buf)
+  elseif not auto_install then
+    report_once('disabled:' .. lang, 'Syntax parser for ' .. lang .. ' is missing; automatic downloads are disabled. Use :TSInstall ' .. lang .. ' or provision its parser/query bundle.')
+  else
+    install_then_start(lang, buf)
+  end
+end
+
 function M.setup()
   local nts = require('nvim-treesitter')
   -- Match parsers and queries from the same managed bundle before legacy paths.
@@ -83,21 +105,7 @@ function M.setup()
 
   vim.api.nvim_create_autocmd('FileType', {
     group = vim.api.nvim_create_augroup('czernous_treesitter', { clear = true }),
-    callback = function(ev)
-      local lang = vim.treesitter.language.get_lang(ev.match)
-      if not lang then return end
-      if managed[lang] then start(ev.buf); return end
-      if vim.bo[ev.buf].buftype ~= '' then return end
-      -- A legacy parser alone does not supply the plugin's current queries.
-      if install_then_start(lang, ev.buf) then return end
-      if vim.treesitter.language.add(lang) then
-        start(ev.buf)
-      elseif not auto_install then
-        report_once('disabled:' .. lang, 'Syntax parser for ' .. lang .. ' is missing; automatic downloads are disabled. Use :TSInstall ' .. lang .. ' or provision its parser/query bundle.')
-      else
-        install_then_start(lang, ev.buf)
-      end
-    end,
+    callback = function(ev) M.attach(ev.buf, ev.match) end,
   })
 
   -- Text objects (keys are in keymaps.lua, group 'Code structure').
