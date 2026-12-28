@@ -97,7 +97,7 @@ Project-local server discovery and environment changes after startup are not yet
 | C# | `csharp-ls` | server | – | `netcoredbg` | `dotnet test` |
 | TypeScript / JavaScript | `vtsls` | `biome` or `oxfmt` (project's own copy first) | `biome` | – | `bun test`, or the project's vitest / jest |
 | Lua | `lua-language-server` | `stylua` | – | – | – |
-| Python | `pyright-langserver` | `ruff` | `ruff` | – | – |
+| Python | `pyright-langserver` | `ruff` | `ruff` | – | `uv run pytest` in a uv project (`uv.lock`), else `pytest` |
 | Astro | `astro-ls` plus a TypeScript SDK | – | server | – | – |
 
 - **Problems are reported, never auto-fixed.** No format-on-save, no inline
@@ -115,8 +115,11 @@ Project-local server discovery and environment changes after startup are not yet
   first use can require network access, the Tree-sitter CLI and a C compiler.
   Highlighting and semantic language support are separate capabilities.
 - A missing server means no completion or documentation for that language, and
-  one message saying which program to install. `:MasonInstall <server>` exists as
-  a manual fallback for machines without the toolchain.
+  one message saying which program to install. Where they come from, in order of
+  preference: the project's toolchain or devshell; the system's packages (on Arch,
+  `gopls`, `rust-analyzer`, `clang`, `lldb`, `pyright`, `ruff`, `biome`,
+  `lua-language-server`, `stylua` and `delve` are official packages);
+  `:MasonInstall <server>` as a manual fallback for a server no package has.
 - Completion appears as you type (Enter accepts, Tab / Shift-Tab move).
   Nothing closes brackets for you.
 
@@ -130,9 +133,11 @@ Where the palette comes from, first match wins:
 
 1. `$NVIM_BASE16_PALETTE=/path/to/palette.json` (the word `builtin` instead of a
    path means "ignore Stylix");
-2. **Stylix**, when the machine is themed by it: `~/.config/stylix/palette.json`
-   or `/etc/stylix/palette.json` is found by itself. Nothing to configure;
-   change the system theme and Neovim follows on its next start;
+2. **the system's palette file**: `~/.config/stylix/palette.json` or
+   `/etc/stylix/palette.json` is found by itself. Stylix writes it on NixOS and
+   home-manager; any other setup may write the same file (the author's Arch
+   configuration does, at every theme change). Nothing to
+   configure; change the system theme and Neovim follows on its next start;
 3. the built-in palettes in `palettes/`: Catppuccin Mocha on a dark terminal,
    Catppuccin Latte on a light one.
 
@@ -327,6 +332,6 @@ Environment variables the config reads:
 | `Space f` does nothing useful | `:ConformInfo` shows which formatter would run and why not |
 | no highlighting for a language | the `tree-sitter` CLI and a C compiler must be on `$PATH` the first time |
 | colours look wrong after changing palettes or plugins | restart Neovim (the cache rebuilds itself); `:checkhealth czernous` says which palette is in use |
-| a system theme change (Stylix) is not picked up | it applies on the next start of Neovim |
+| a system theme change (Stylix, or whatever writes the palette file) is not picked up | it applies on the next start of Neovim |
 | slow start | `nvim --startuptime /tmp/start.log .` and read the largest steps; `./tests/bench.sh` for numbers |
 | `Space y` does not reach the system clipboard | install a clipboard tool (see Install) |

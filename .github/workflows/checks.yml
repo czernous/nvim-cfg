@@ -117,7 +117,7 @@ jobs:
             nix flake check --print-build-logs &&
             nix build .#neovim --print-build-logs &&
             # every plugin in lazy-lock.json must be known to the built editor
-            want=$(jq length lazy-lock.json) &&
+            want=$(./result/bin/nvim --headless "+lua io.stdout:write(tostring(vim.tbl_count(vim.json.decode(table.concat(vim.fn.readfile('lazy-lock.json'), '\n')))))" +qa) &&
             got=$(./result/bin/nvim --headless "+lua io.stdout:write(tostring(#require('lazy').plugins()))" +qa) &&
             echo "plugins: $got loaded from the store, $want in lazy-lock.json" &&
             [ "$got" = "$want" ]
