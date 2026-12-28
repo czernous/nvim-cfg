@@ -2440,6 +2440,20 @@ check.global('test_commands_per_language', function()
       nearest = { 'bun', 'test', '{file}', '-t', 'adds two' }, nearest_cwd = '',
       file_cmd = { 'bun', 'test', '{file}' },
       all = { 'bun', 'test' }, all_cwd = '' },
+    -- a uv project: pytest through uv, from the project's folder
+    { parser = 'python', file = 'tests/test_calc.py', cursor = 3,
+      files = { ['pyproject.toml'] = { '[project]', 'name = "x"' }, ['uv.lock'] = { '' },
+        ['tests/test_calc.py'] = { 'class TestCalc:', '    def test_adds(self):', '        assert 1 + 1 == 2', '', 'def test_free():', '    assert True' } },
+      nearest = { 'uv', 'run', 'pytest', '{file}::TestCalc::test_adds' }, nearest_cwd = '',
+      file_cmd = { 'uv', 'run', 'pytest', '{file}' },
+      all = { 'uv', 'run', 'pytest' }, all_cwd = '' },
+    -- no uv.lock: the pytest on $PATH; a test function outside a class
+    { parser = 'python', file = 'test_free.py', cursor = 2,
+      files = { ['pyproject.toml'] = { '[project]', 'name = "x"' },
+        ['test_free.py'] = { 'def test_free():', '    assert True' } },
+      nearest = { 'pytest', '{file}::test_free' }, nearest_cwd = '',
+      file_cmd = { 'pytest', '{file}' },
+      all = { 'pytest' }, all_cwd = '' },
   }
   local bad, ran = {}, 0
   for _, case in ipairs(cases) do
