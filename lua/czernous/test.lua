@@ -12,6 +12,7 @@
 --   JS / TS     bun test (bun.lock), else the project's vitest or jest
 --   C / C++     CMake: build, then ctest (the project's `debug` test preset
 --               when CMakePresets.json has one, else the `build` folder)
+--   Python      pytest: `uv run pytest` in a uv project (uv.lock), else pytest
 --
 -- The file is saved first (tests run what is on disk). A missing program gives
 -- one message that names it.
@@ -148,6 +149,25 @@ function builders.cs(kind, file, dir)
   local class_node = enclosing({ 'class_declaration' })
   class = text_of(class_node and class_node:field('name')[1]) or class
   return { cmd = { 'dotnet', 'test', '--filter', ('FullyQualifiedName~%s.%s'):format(class, method) }, cwd = project }
+end
+
+-- Python: pytest. A uv project (uv.lock beside pyproject.toml) runs it through
+-- uv, so the project's own environment and pytest are used; otherwise the pytest
+-- on $PATH (an activated environment or a devshell).
+function builders.python(kind, file, dir)
+  local root = folder_with(dir, { 'uv.lock' }) or folder_with(dir, { 'pyproject.toml' }) or dir
+  local cmd = vim.uv.fs_stat(root .. '/uv.lock') and { 'uv', 'run', 'pytest' } or { 'pytest' }
+  if kind == 'all' then return { cmd = cmd, cwd = root } end
+  local target = file
+  if kind == 'nearest' then
+    local name = function_name({ 'function_definition' })
+    if not name or not name:match('^test') then return nil, no_test_here end
+    local class = enclosing({ 'class_definition' })
+    class = text_of(class and class:field('name')[1])
+    target = class and ('%s::%s::%s'):format(file, class, name) or ('%s::%s'):format(file, name)
+  end
+  cmd[#cmd + 1] = target
+  return { cmd = cmd, cwd = root }
 end
 
 --- The title of the test() / it() / describe() call the cursor is in.
