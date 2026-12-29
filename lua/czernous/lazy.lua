@@ -1,3 +1,5 @@
+-- Plugin manager setup.
+--
 -- Plugins normally live under Neovim's data folder and are fetched from the
 -- lockfile. They may instead be supplied from outside (e.g. a read-only Nix
 -- store path) by setting $NVIM_PLUGIN_ROOT: then nothing is installed or

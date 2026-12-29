@@ -1,6 +1,6 @@
 -- Finding programs on $PATH without ever making the editor wait.
 --
--- Asking Neovim (`executable()`) costs ~100 ms per program that isn't there when
+-- Asking Neovim (`executable()`) is slow for a program that isn't there when
 -- $PATH has slow entries (network or Windows mounts), so programs are located
 -- ONCE per $PATH value, by a background shell, and remembered. A new $PATH
 -- (e.g. direnv entering a devshell) is looked up afresh.

@@ -58,7 +58,7 @@ local function debug_part()
 end
 
 local function problems_part(buf)
-  -- Neovim's diagnostics module costs ~1 ms to load; before it has been loaded
+  -- Neovim's diagnostics module takes time to load; before it has been loaded
   -- (by the language-server setup, after the first screen) there is nothing to count.
   if not package.loaded['vim.diagnostic'] then return '' end
   local counts = vim.diagnostic.count(buf)

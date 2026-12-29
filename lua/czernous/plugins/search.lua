@@ -1,4 +1,4 @@
--- Fuzzy finder. Keys are in keymaps.lua (group 'Files & search').
+-- Fuzzy finder. Keys are in keymaps.lua (group 'Find').
 return {
   {
     'nvim-telescope/telescope.nvim',

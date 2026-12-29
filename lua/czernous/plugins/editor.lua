@@ -12,9 +12,9 @@ return {
   },
   {
     -- The file explorer (<leader>pv): a folder as an ordinary buffer, one line
-    -- per file. Chosen on measurement: first open 34 ms vs 693 ms for Neovim's
-    -- built-in explorer on this machine (which looks up half a dozen programs
-    -- on $PATH when it loads); later opens under 1 ms vs 7-14 ms.
+    -- per file. Chosen on measurement against Neovim's built-in explorer, which
+    -- looks programs up on $PATH when it loads (docs/perf/results.md, "file
+    -- explorer").
     -- Loads on <leader>pv / :Oil. Plain names, no icons (no special font needed).
     'stevearc/oil.nvim',
     cmd = 'Oil',
@@ -61,6 +61,6 @@ return {
       return { formatters_by_ft = require('czernous.format').conform_by_ft() }
     end,
   },
-  -- Comment.nvim not needed: Neovim has built-in commenting.
-  --   gcc = toggle line, gc{motion} / gc (visual) = toggle range.
+  -- Commenting is built into Neovim: gcc = toggle line, gc{motion} / gc (visual)
+  -- = toggle range.
 }

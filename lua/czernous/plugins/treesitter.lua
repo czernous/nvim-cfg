@@ -30,5 +30,5 @@ return {
   },
   -- Shows the enclosing function/class at the top of the window.
   { 'nvim-treesitter/nvim-treesitter-context', event = { 'BufReadPre', 'BufNewFile' } },
-  -- (playground removed: use built-in :InspectTree / :Inspect.)
+  -- To look at the syntax tree: the built-in :InspectTree / :Inspect.
 }

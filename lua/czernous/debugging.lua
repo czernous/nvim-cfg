@@ -105,8 +105,8 @@ M.debuggers = {
 
 -- Languages that need more than a program on $PATH, and what to say about them.
 local not_yet = {
-  java = 'Java debugging is not set up yet: it needs the java-debug extension inside jdtls, which will come with the Nix devshell.',
-  kotlin = 'Kotlin debugging is not set up yet (it comes with the Java debugging setup).',
+  java = 'Java debugging is not supported: it needs the java-debug extension inside jdtls.',
+  kotlin = 'Kotlin debugging is not supported.',
 }
 
 local function debugger_for(filetype)

@@ -9,7 +9,7 @@
 --
 -- Adding a language: one line in M.servers  (lspconfig name = program name).
 -- Special settings for a server go in after/lsp/<name>.lua.
--- Keys for LSP buffers are in keymaps.lua (group 'LSP').
+-- Keys for LSP buffers are in keymaps.lua (group 'Language server').
 
 local M = {}
 
@@ -52,8 +52,8 @@ M.enabled = {}
 M.ready = false
 
 function M.setup()
-  -- How errors and warnings are shown. Set here, not in options.lua: loading
-  -- Neovim's diagnostics module costs ~1 ms, and this runs after the first screen.
+  -- How errors and warnings are shown. Set here, not in options.lua: this runs
+  -- after the first screen, so Neovim's diagnostics module is not loaded before it.
   -- No inline (virtual) text and no gutter signs -- by choice, for speed and calm.
   -- Find errors with: the counts in the statusline, underlines, ]d / [d (jump +
   -- popup) and the diagnostics list.
@@ -116,7 +116,7 @@ end
 
 --- Look for the programs of servers that aren't enabled yet and enable the ones
 --- found. Runs in a background shell: on machines whose $PATH has slow entries
---- (network or Windows mounts) every miss costs ~100ms, so this never blocks.
+--- (network or Windows mounts) every miss is slow, so this never blocks.
 local refreshing, again = false, false
 -- How long the lookup may take before it is stopped (a field so a check can shorten it).
 M.lookup_timeout_ms = 10000

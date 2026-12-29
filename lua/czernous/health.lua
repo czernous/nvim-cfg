@@ -61,7 +61,7 @@ function M.check()
 
   health.start('czernous: formatters (<leader>f)')
   health.info('<leader>f uses a formatter program if one is on $PATH, otherwise the language server. :ConformInfo shows what would run for the current file.')
-  for _, program in ipairs({ 'stylua', 'biome', 'oxfmt', 'ruff', 'black', 'nixfmt', 'leptosfmt' }) do
+  for _, program in ipairs({ 'stylua', 'biome', 'oxfmt', 'ruff', 'black', 'nixfmt', 'alejandra', 'leptosfmt' }) do
     if found(program) then
       health.ok(('%s: %s'):format(program, vim.fn.exepath(program)))
     else

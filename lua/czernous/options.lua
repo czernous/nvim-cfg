@@ -1,3 +1,5 @@
+-- Editor options.
+
 vim.g.mapleader = " " -- Space is the <leader> key (must be set before plugins load)
 
 vim.opt.nu = true
@@ -7,8 +9,6 @@ vim.opt.tabstop = 4
 vim.opt.softtabstop = 4
 vim.opt.shiftwidth = 4
 vim.opt.expandtab = true
-
-
 
 -- Always show the sign column, so git markers appearing doesn't shift the text.
 vim.opt.signcolumn = 'yes'

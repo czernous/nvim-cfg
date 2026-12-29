@@ -8,8 +8,8 @@
 --   * or, with neither, the built-in palette for the terminal's polarity
 --     (M.themes -> palettes/*.json).
 --   One mechanism with or without Nix: what you see here is what Stylix gives.
---   (Measured: building the theme this way takes ~17 ms against ~26 ms for a
---   full colour-scheme plugin; normal starts replay a cache and cost the same.)
+--   (Build time against a full colour-scheme plugin: docs/perf/results.md,
+--   2026-11-15. Normal starts replay a cache.)
 --
 -- Whatever supplies them, the same rules give the UI one consistent structure:
 --   1. Polarity follows the terminal. Neovim detects a dark or light terminal
@@ -29,6 +29,8 @@
 --      That colour, and the search highlights, are seen and read in every
 --      palette: they stand out from the background (1.3:1) and the text on
 --      them is readable (4.5:1). See visible().
+--   4. The result is cached: a normal start replays it and does not load the
+--      theme plugin.
 --   5. Calm code: every text colour is softened a little (M.opts.soften),
 --      names are plain text, punctuation is muted, all keywords share one
 --      colour, strings / functions / types / constants keep theirs, comments
@@ -36,8 +38,6 @@
 --      The same for every palette (see calm()).
 --   6. One border, one title: every popup border is the same quiet colour and
 --      every popup title looks the same, whichever plugin draws it.
---   4. The result is cached, so a start costs ~0.6 ms instead of ~3 ms and the
---      theme plugin is not even loaded.
 --
 -- Toggle transparency at runtime: <leader>tT.
 
@@ -362,11 +362,11 @@ local function style()
 end
 
 --------------------------------------------------------------------------------
--- Cache: working out ~950 highlight groups costs ~3 ms on every start, whatever
--- the theme (measured); replaying a saved copy costs ~0.6 ms and needs no plugin.
+-- Cache: working out every highlight group on each start costs more than
+-- replaying a saved copy, which also needs no plugin.
 -- Written only from a clean start (before other plugins add their groups),
 -- thrown away whenever plugins are updated. Bump CACHE_VERSION when the rules
--- above change. The key is compared as plain text (hashing it cost 3.9 ms).
+-- above change. The key is compared as plain text (no hashing).
 --------------------------------------------------------------------------------
 local CACHE_VERSION = 15
 local cache_dir = vim.fn.stdpath('cache') .. '/czernous-theme'
@@ -398,8 +398,7 @@ local function apply_cached(theme)
   if not fd then return false end
   local data = fd:read('*a')
   fd:close()
-  -- msgpack, Neovim's own binary format: decoding ~950 groups takes about a
-  -- third of the time JSON did (measured: 0.7 ms -> see docs/perf).
+  -- msgpack, Neovim's own binary format: quicker to decode than JSON.
   local ok, saved = pcall(vim.mpack.decode, data)
   if not ok or type(saved) ~= 'table' or saved.key ~= cache_key(theme) or type(saved.groups) ~= 'table' then return false end
   applying = true

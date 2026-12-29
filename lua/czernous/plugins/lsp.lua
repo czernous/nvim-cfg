@@ -1,5 +1,5 @@
 -- Language server support. Server setup is in lua/czernous/lsp.lua;
--- keys are in keymaps.lua (group 'LSP').
+-- keys are in keymaps.lua (group 'Language server').
 return {
   {
     -- Default settings for each server (data only). Loaded by lsp.lua just

@@ -27,7 +27,7 @@ local function report_once(key, message, level)
 end
 
 -- Is the tree-sitter CLI available? Looked up once per $PATH value: on slow
--- $PATHs each lookup can cost ~100ms, and FileType fires for every Telescope /
+-- $PATHs each lookup is slow, and FileType fires for every Telescope /
 -- quickfix window. (Re-checked if $PATH changes, e.g. direnv entering a devshell.)
 local cli_path, has_cli
 local function cli()
