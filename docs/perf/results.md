@@ -4,7 +4,7 @@
 raw data: `docs/perf/data/baseline-unpacked.json` (before) and `docs/perf/data/part2-final.json` (after).
 
 Timings are **fastest / median** in ms. A figure marked ⚠ did not agree between the two passes
-(more than 15% apart on the fastest run) on this busy, shared machine: treat it as a range, not a result.
+(more than 15% apart on the fastest run) on a busy, shared machine (described in [baseline.md](baseline.md)): treat it as a range, not a result.
 
 ## Launch
 
@@ -15,7 +15,7 @@ Timings are **fastest / median** in ms. A figure marked ⚠ did not agree betwee
 | Start + quit (`nvim +qa`) | 76.1 / 95.7 | 19.1 / 20.9 |
 | Neovim's internal startup clock | 115.6 / 139.7 ⚠ | 9.5 / 10.0 |
 
-Target was ≤ 15 ms ready: the fastest runs are 11.6–13.8 ms (two passes), median 15.3 ms. The config adds about 8 ms to bare Neovim; this morning `nvim +qa` took 76 ms and now takes 19 ms.
+Target was ≤ 15 ms ready: the fastest runs are 11.6–13.8 ms (two passes), median 15.3 ms. The config adds about 8 ms to bare Neovim; before this stage `nvim +qa` took 76 ms and after it 19 ms.
 
 ## Opening a file until it is highlighted (fastest / median, ms)
 
@@ -54,7 +54,7 @@ Per-plugin split: `docs/perf/data/allocation-by-autocmd-group-final.txt` (only h
 
 ## Plugins
 
-30 → 21. Loaded before the first screen: none on a normal start (the theme is replayed from a cache; the plugin manager itself is the only third-party code that runs).
+Loaded before the first screen: none on a normal start (the theme is replayed from a cache; the plugin manager itself is the only third-party code that runs).
 
 ## Checks
 
@@ -68,6 +68,8 @@ Per-plugin split: `docs/perf/data/allocation-by-autocmd-group-final.txt` (only h
 - JS/TS and C# could not be exercised end to end on this machine (no Node/Bun; csharp-ls not on `$PATH`).
 
 ## Addendum: startup in the owner's real terminal (2026-11-14, later)
+
+No raw data was kept for this addendum.
 
 `tests/bench.sh` runs Neovim without a screen, which hides costs that only exist with a
 terminal UI attached. The owner's own `--startuptime` log (`nvim .` in their terminal)
@@ -90,13 +92,16 @@ Headless ready (`nvim .`): 10.9 → 9.3 ms fastest (bare Neovim 4.3 ms).
 
 ## Addendum: file explorer
 
-Measured first/later opens of `<leader>pv` on this machine: built-in netrw 693 ms / 7–14 ms
+A single measurement with no raw data kept; date, tool and Neovim version were not recorded.
+
+First/later opens of `<leader>pv`: built-in netrw 693 ms / 7–14 ms
 (it looks up remote-file programs on `$PATH` when it loads); oil.nvim 34 ms / 0.2–1 ms.
 oil.nvim is used; a check fails if the first open exceeds 200 ms.
 
 # Stage 2b and 3 results (2026-11-15)
 
 `./tests/bench.sh`, headless, three rounds of 10 starts; fastest / median per round, ms.
+No raw data was kept, and the Neovim version and machine were not recorded in this section.
 
 | | Stage 2a end | Now |
 |---|---|---|
@@ -116,6 +121,6 @@ told which plugins are installed.
 
 Folder view first open: 20–33 ms with git status letters, 22–29 ms without.
 
-Plugins: 22, none loaded before the first screen except the plugin manager.
+Plugins: none loaded before the first screen except the plugin manager.
 Checks: 130 pass, 3 skipped for tools not installed on this machine (csharp-ls,
 vtsls, dlv); 12 tripwires trip.

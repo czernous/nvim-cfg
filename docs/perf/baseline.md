@@ -1,7 +1,7 @@
 # Performance baseline
 
 Recorded 2026-11-14 with `./tests/bench.sh --runs 12 --label baseline`, before any stage 2a change.
-Raw data: `tests/bench/baseline.json`. Two full passes agreed within 15% **on the fastest run** of
+Raw data: `docs/perf/data/baseline-appimage.json`. Two full passes agreed within 15% **on the fastest run** of
 every measure; medians and maxima (shown below) varied more — e.g. bare-launch median 10.9 vs 18.0 ms.
 
 > **Superseded for comparisons:** this baseline was taken with the AppImage build. The like-for-like
@@ -48,7 +48,7 @@ Exact and load-independent — the instrument for hot paths.
 
 ## Neovim packaging (measured separately, 15 launches each, wall clock)
 
-| | AppImage (`/opt/nvim/nvim`) | same build, unpacked |
+| | AppImage | same build, unpacked |
 |---|---|---|
 | Bare Neovim | 84 ms (51–107) | 11 ms (9–15) |
 | With this config | 156 ms (139–178) | 80 ms (70–115) |
