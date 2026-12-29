@@ -2213,6 +2213,37 @@ check.global('explorer_shows_git_status', function()
   return good and true or false, ('shown: %s | after toggling off: %s'):format(vim.inspect(on):gsub('%s+', ' '), vim.inspect(off):gsub('%s+', ' '))
 end)
 
+--- Start a child on an empty data folder (no plugin manager yet) with a fake `git`.
+--- Returns what it printed, the git command lines and the data folder.
+local function first_start(git_script)
+  local bin, data = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(bin, 'p'); vim.fn.mkdir(data, 'p')
+  vim.fn.writefile(vim.list_extend({ '#!/bin/sh', 'echo "$@" >> "$0.log"' }, git_script), bin .. '/git')
+  vim.fn.setfperm(bin .. '/git', 'rwxr-xr-x')
+  local r = vim.system({ vim.v.progpath, '--headless', '-n', '-c', 'qa!' },
+    { text = true, cwd = root, env = { XDG_DATA_HOME = data, PATH = bin .. ':' .. vim.env.PATH } }):wait(30000)
+  local log = vim.fn.filereadable(bin .. '/git.log') == 1 and vim.fn.readfile(bin .. '/git.log') or {}
+  return (r.stdout or '') .. (r.stderr or ''), log, data
+end
+
+check.global('first_start_without_network_says_so', function()
+  local out, _, data = first_start({ 'for a; do last=$a; done', 'mkdir -p "$last"', 'echo "no route to host" >&2', 'exit 128' })
+  local good = out:find('Cannot fetch the plugin manager: git failed: no route to host', 1, true)
+    and not out:find('stack traceback', 1, true) and not out:find("module 'lazy' not found", 1, true)
+    and not vim.uv.fs_stat(data .. '/nvim/lazy/lazy.nvim')
+  return good ~= nil and good ~= false, out:gsub('\n', ' | '):sub(1, 300)
+end)
+
+check.global('first_start_takes_the_locked_plugin_manager', function()
+  local commit = vim.json.decode(table.concat(vim.fn.readfile(root .. '/lazy-lock.json'), '\n'))['lazy.nvim'].commit
+  local _, log = first_start({
+    'case "$1" in clone) for a; do last=$a; done; mkdir -p "$last/lua/lazy"; echo "return { setup = function() end }" > "$last/lua/lazy/init.lua";; esac',
+  })
+  local found = false
+  for _, line in ipairs(log) do found = found or line:find('checkout --quiet ' .. commit, 1, true) ~= nil end
+  return found, 'git was run as: ' .. table.concat(log, ' | ')
+end)
+
 ---------------------------------------------------------------------------
 -- Stage 2b: debugging (<leader>b...)
 ---------------------------------------------------------------------------

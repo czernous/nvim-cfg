@@ -5,7 +5,7 @@ return {
   blocking = {
     -- First run on a new machine only: fetch the plugin manager itself. Nothing
     -- else can run before it exists, so blocking is correct here.
-    { file = 'lua/czernous/lazy.lua', call = 'vim.fn.system', reason = 'one-time plugin manager bootstrap' },
+    { file = 'lua/czernous/lazy.lua', call = 'vim.system():wait()', reason = 'one-time plugin manager bootstrap, with a deadline' },
     -- Asked once per $PATH value, the first time a file needs a parser that isn't
     -- installed; the answer is cached. Not at startup, not per keystroke.
     { file = 'lua/czernous/treesitter.lua', call = 'vim.fn.executable', reason = 'tree-sitter CLI lookup, cached per $PATH' },

@@ -13,7 +13,10 @@ if shadafile ~= 'NONE' then vim.o.shadafile = 'NONE' end
 -- Load order matters: leader + options first, then keys, then plugins.
 require('czernous.options')
 require('czernous.keymaps').setup()
-require('czernous.lazy')
+if require('czernous.lazy') == false then -- no plugin manager: it has said why
+  vim.o.shadafile = shadafile
+  return
+end
 require('czernous.theme').setup()
 require('czernous.statusline').setup()
 -- After startup: the start screen (only when no file was given), then language
