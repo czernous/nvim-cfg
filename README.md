@@ -14,14 +14,16 @@ icons or special fonts, no file-tree sidebar, no tabs.
 - **Checked**: automated checks, including rules ("no blocking calls",
   "nothing loads at startup") that are themselves proven able to fail.
 
-Needs **Neovim 0.12 or newer**. Tested on Linux x86_64, WSL2 included. macOS and
+Needs **Neovim 0.13 or newer**: the checks run on 0.13, and nothing older is tested.
+Tested on Linux x86_64, WSL2 included. macOS and
 aarch64: not run. Not native Windows.
 
 Contents: [Install](#install) · [First five minutes](#first-five-minutes) ·
 [Keys](#keys) · [Languages and tools](#languages-and-tools) ·
 [Colours](#colours) · [Debugging](#debugging) · [Running tests](#running-tests) ·
 [Nix](#nix) · [Changing things](#changing-things) · [Checks and benchmarks](#checks-and-benchmarks) ·
-[Layout](#layout) · [Troubleshooting](#troubleshooting)
+[Layout](#layout) · [Troubleshooting](#troubleshooting) · [Security](#security) ·
+[Licence](#licence)
 
 ## Install
 
@@ -369,3 +371,19 @@ Environment variables the config reads:
 | the first start says it cannot fetch the plugin manager | `git` and the network; each git step is stopped after 60 s, and the next start tries again |
 | a "did not finish" message | a program was stopped: Spotless after 120 s, the lookup of programs on `$PATH` after 10 s, git status in the folder view after 5 s |
 | `Space y` does not reach the system clipboard | install a clipboard tool (see Install) |
+
+## Security
+
+The folder view asks git for the state of the folder it shows, and the git signs do the
+same for an open file. Git runs what a repository's own `.git/config` names (a clean
+filter, for one), so a repository copied or unpacked from someone else can start a
+program when it is opened here, as it can in a shell prompt that shows the git state. A
+repository you cloned yourself has only the configuration you gave it, and git refuses
+one that another user of the machine owns. A project's `.nvim.lua` runs only after
+Neovim asked (`:trust`).
+
+## Licence
+
+[MIT](LICENSE). The palettes in `palettes/` are base16 schemes from
+[tinted-theming/schemes](https://github.com/tinted-theming/schemes) (MIT), unchanged;
+each file names its scheme and author in `source`.
