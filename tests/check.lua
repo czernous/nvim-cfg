@@ -2271,6 +2271,41 @@ check.global('first_start_takes_the_locked_plugin_manager', function()
   return found, 'git was run as: ' .. table.concat(log, ' | ')
 end)
 
+-- The explorer's git question is stopped when a newer one replaces it, and at its deadline.
+check.global('explorer_git_status_is_bounded', function()
+  local bin, dir = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(bin, 'p'); vim.fn.mkdir(dir, 'p')
+  vim.fn.writefile({ 'x' }, dir .. '/a.txt')
+  -- only the explorer's own two questions are answered and recorded (other things ask git too)
+  vim.fn.writefile({ '#!/bin/sh', 'case "$*" in *--show-prefix*) echo;; *--ignored*) echo $$ >> "$0.pids"; exec sleep 20;; esac' }, bin .. '/git')
+  vim.fn.setfperm(bin .. '/git', 'rwxr-xr-x')
+  local function pids() return vim.fn.filereadable(bin .. '/git.pids') == 1 and vim.fn.readfile(bin .. '/git.pids') or {} end
+  local function alive(pid) return vim.uv.kill(tonumber(pid), 0) == 0 end
+  local old = vim.env.PATH; vim.env.PATH = bin .. ':' .. old
+  local texts, show = {}, vim.notify
+  vim.notify = function(m, l, o) if tostring(m):find('^Git status did not') then texts[#texts + 1] = m end return show(m, l, o) end
+  local explorer
+  vim.cmd('silent! %bwipeout!')
+  local ok, err = pcall(function()
+    require('oil').open(dir)
+    vim.wait(3000, function() return #pids() > 0 end, 20)
+    explorer = require('czernous.explorer')
+    explorer.git_timeout_ms = 1000
+    vim.api.nvim_exec_autocmds('User', { pattern = 'OilEnter' })
+    vim.wait(3000, function() return #pids() > 1 and not alive(pids()[1]) end, 20)
+  end)
+  local replaced = #pids() > 1 and not alive(pids()[1])
+  vim.wait(5000, function() return #texts > 0 end, 50)
+  local ended = #pids() > 1 and not alive(pids()[#pids()])
+  vim.env.PATH = old; vim.notify = show
+  if explorer then explorer.git_timeout_ms = 5000 end
+  for _, pid in ipairs(pids()) do if alive(pid) then vim.uv.kill(tonumber(pid), 'sigkill') end end
+  vim.cmd('silent! %bwipeout!')
+  local told = #texts == 1
+  return ok and replaced and ended and told,
+    ('%s replaced-one-stopped=%s deadline-stopped=%s messages=%s'):format(tostring(err or ''), tostring(replaced), tostring(ended), vim.inspect(texts))
+end)
+
 ---------------------------------------------------------------------------
 -- Stage 2b: debugging (<leader>b...)
 ---------------------------------------------------------------------------
