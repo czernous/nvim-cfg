@@ -1,3 +1,5 @@
+-- Plugin manager setup.
+--
 -- Plugins normally live under Neovim's data folder and are fetched from the
 -- lockfile. They may instead be supplied from outside (e.g. a read-only Nix
 -- store path) by setting $NVIM_PLUGIN_ROOT: then nothing is installed or
@@ -12,11 +14,35 @@ local config_root = vim.env.NVIM_CONFIG_ROOT
 if config_root == '' then config_root = nil end
 local plugin_root = external or (vim.fn.stdpath('data') .. '/lazy')
 local lazypath = plugin_root .. '/lazy.nvim'
+-- First start only: fetch the plugin manager, at the commit lazy-lock.json names.
+-- Blocking is right here: nothing else can run before it exists.
+--- Run git; returns nil, or what went wrong.
+local function git(args)
+  local started, process = pcall(vim.system, vim.list_extend({ 'git' }, args), { text = true })
+  if not started then return 'git could not be started' end
+  local result = process:wait(60000)
+  if result.code == 124 then return 'git did not finish within 60 s' end
+  if result.code ~= 0 then return 'git failed: ' .. vim.trim(result.stderr or '') end
+end
+
+local function locked_commit()
+  local ok, commit = pcall(function()
+    local lock = (config_root or vim.fn.stdpath('config')) .. '/lazy-lock.json'
+    return vim.json.decode(table.concat(vim.fn.readfile(lock), '\n'))['lazy.nvim'].commit
+  end)
+  if ok and type(commit) == 'string' and #commit == 40 and commit:match('^%x+$') then return commit end
+end
+
 if not external and not vim.uv.fs_stat(lazypath) then
-  vim.fn.system({
-    'git', 'clone', '--filter=blob:none', 'https://github.com/folke/lazy.nvim.git',
-    '--branch=stable', lazypath,
-  })
+  local why = git({ 'clone', '--filter=blob:none', '--branch=stable', 'https://github.com/folke/lazy.nvim.git', lazypath })
+  local commit = locked_commit()
+  if not why and commit then why = git({ '-C', lazypath, 'checkout', '--quiet', commit }) end
+  if why then
+    vim.fn.delete(lazypath, 'rf') -- it did not exist before: the next start tries again
+    vim.api.nvim_echo({ { 'Cannot fetch the plugin manager: ' .. why
+      .. '\nCheck that git is installed and the network is up, then start Neovim again.' } }, true, { err = true })
+    return false
+  end
 end
 vim.opt.rtp:prepend(lazypath)
 

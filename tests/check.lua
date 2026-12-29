@@ -1689,6 +1689,33 @@ check.global('spotless_failures_warn_and_keep_buffer', function()
   return #bad == 0, table.concat(bad, '; ')
 end)
 
+check.global('spotless_has_a_deadline', function()
+  local fmt = require('czernous.format')
+  local dir = fake_spotless_project({ '#!/bin/sh', 'exec sleep 20' })
+  vim.cmd('silent! %bwipeout!'); vim.cmd.edit(dir .. '/src/x.txt')
+  local old = fmt.spotless_timeout_ms
+  fmt.spotless_timeout_ms = 300
+  local texts, show = {}, vim.notify
+  vim.notify = function(m, l, o) texts[#texts + 1] = tostring(m); return show(m, l, o) end
+  fmt.spotless()
+  vim.wait(6000, function() return #texts > 0 end, 50)
+  vim.notify = show
+  fmt.spotless_timeout_ms = old
+  return #texts == 1 and texts[1]:find('did not finish', 1, true) ~= nil, vim.inspect(texts)
+end)
+
+check.global('spotless_runs_once_per_project', function()
+  local dir = fake_spotless_project({ '#!/bin/sh', 'echo run >> "$0.ran"', 'cat >/dev/null', 'sleep 1', 'echo "IS CLEAN" >&2' })
+  vim.cmd('silent! %bwipeout!'); vim.cmd.edit(dir .. '/src/x.txt')
+  local fmt = require('czernous.format')
+  local warned = count_warnings(function() fmt.spotless(); fmt.spotless(); vim.wait(2500) end)
+  local runs = #vim.fn.readfile(dir .. '/gradlew.ran')
+  -- once it has finished, the next press runs it again
+  count_warnings(function() fmt.spotless(); vim.wait(2500) end)
+  local after = #vim.fn.readfile(dir .. '/gradlew.ran')
+  return warned == 1 and runs == 1 and after == 2, ('warnings=%d runs=%d then %d'):format(warned, runs, after)
+end)
+
 check.global('spotless_key_outside_spotless_project_warns', function()
   local bad = {}
   -- a plain file, an unnamed buffer inside a Spotless project folder, a non-executable gradlew
@@ -1819,6 +1846,17 @@ check.global('builtin_undotree_key', function()
   local opened = #vim.api.nvim_list_wins() > wins
   vim.cmd('silent! only')
   return ok and opened, ('ok=%s opened a window=%s %s'):format(tostring(ok), tostring(opened), tostring(err or ''))
+end)
+
+check.global('make_executable_takes_any_file_name', function()
+  local dir = vim.fn.tempname(); vim.fn.mkdir(dir, 'p')
+  local path = dir .. '/my script;true.sh'
+  vim.fn.writefile({ '#!/bin/sh' }, path); vim.fn.setfperm(path, 'rw-r-----')
+  vim.cmd('silent! %bwipeout!'); vim.cmd.edit(vim.fn.fnameescape(path))
+  vim.api.nvim_feedkeys(vim.keycode('<leader>x'), 'x', false)
+  local perm = vim.fn.getfperm(path)
+  vim.cmd('silent! %bwipeout!')
+  return perm == 'rwxr-x---', 'permissions are ' .. perm
 end)
 
 check.global('clipboard_keys_in_visual', function()
@@ -2213,6 +2251,133 @@ check.global('explorer_shows_git_status', function()
   return good and true or false, ('shown: %s | after toggling off: %s'):format(vim.inspect(on):gsub('%s+', ' '), vim.inspect(off):gsub('%s+', ' '))
 end)
 
+--- Start a child on an empty data folder (no plugin manager yet) with a fake `git`.
+--- Returns what it printed, the git command lines and the data folder.
+local function first_start(git_script)
+  local bin, data = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(bin, 'p'); vim.fn.mkdir(data, 'p')
+  vim.fn.writefile(vim.list_extend({ '#!/bin/sh', 'echo "$@" >> "$0.log"' }, git_script), bin .. '/git')
+  vim.fn.setfperm(bin .. '/git', 'rwxr-xr-x')
+  local r = vim.system({ vim.v.progpath, '--headless', '-n', '-c', 'qa!' },
+    { text = true, cwd = root, env = { XDG_DATA_HOME = data, PATH = bin .. ':' .. vim.env.PATH } }):wait(30000)
+  local log = vim.fn.filereadable(bin .. '/git.log') == 1 and vim.fn.readfile(bin .. '/git.log') or {}
+  return (r.stdout or '') .. (r.stderr or ''), log, data
+end
+
+check.global('first_start_without_network_says_so', function()
+  local out, _, data = first_start({ 'for a; do last=$a; done', 'mkdir -p "$last"', 'echo "no route to host" >&2', 'exit 128' })
+  local good = out:find('Cannot fetch the plugin manager: git failed: no route to host', 1, true)
+    and not out:find('stack traceback', 1, true) and not out:find("module 'lazy' not found", 1, true)
+    and not vim.uv.fs_stat(data .. '/nvim/lazy/lazy.nvim')
+  return good ~= nil and good ~= false, out:gsub('\n', ' | '):sub(1, 300)
+end)
+
+check.global('first_start_takes_the_locked_plugin_manager', function()
+  local commit = vim.json.decode(table.concat(vim.fn.readfile(root .. '/lazy-lock.json'), '\n'))['lazy.nvim'].commit
+  local _, log = first_start({
+    'case "$1" in clone) for a; do last=$a; done; mkdir -p "$last/lua/lazy"; echo "return { setup = function() end }" > "$last/lua/lazy/init.lua";; esac',
+  })
+  local found = false
+  for _, line in ipairs(log) do found = found or line:find('checkout --quiet ' .. commit, 1, true) ~= nil end
+  return found, 'git was run as: ' .. table.concat(log, ' | ')
+end)
+
+-- The explorer's git question is stopped when a newer one replaces it, and at its deadline.
+check.global('explorer_git_status_is_bounded', function()
+  local bin, dir = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(bin, 'p'); vim.fn.mkdir(dir, 'p')
+  vim.fn.writefile({ 'x' }, dir .. '/a.txt')
+  -- only the explorer's own two questions are answered and recorded (other things ask git too)
+  vim.fn.writefile({ '#!/bin/sh', 'case "$*" in *--show-prefix*) echo;; *--ignored*) echo $$ >> "$0.pids"; exec sleep 20;; esac' }, bin .. '/git')
+  vim.fn.setfperm(bin .. '/git', 'rwxr-xr-x')
+  local function pids() return vim.fn.filereadable(bin .. '/git.pids') == 1 and vim.fn.readfile(bin .. '/git.pids') or {} end
+  local function alive(pid) return vim.uv.kill(tonumber(pid), 0) == 0 end
+  local old = vim.env.PATH; vim.env.PATH = bin .. ':' .. old
+  local texts, show = {}, vim.notify
+  vim.notify = function(m, l, o) if tostring(m):find('^Git status did not') then texts[#texts + 1] = m end return show(m, l, o) end
+  local explorer
+  vim.cmd('silent! %bwipeout!')
+  local ok, err = pcall(function()
+    require('oil').open(dir)
+    vim.wait(3000, function() return #pids() > 0 end, 20)
+    explorer = require('czernous.explorer')
+    explorer.git_timeout_ms = 1000
+    vim.api.nvim_exec_autocmds('User', { pattern = 'OilEnter' })
+    vim.wait(3000, function() return #pids() > 1 and not alive(pids()[1]) end, 20)
+  end)
+  local replaced = #pids() > 1 and not alive(pids()[1])
+  vim.wait(5000, function() return #texts > 0 end, 50)
+  local ended = #pids() > 1 and not alive(pids()[#pids()])
+  vim.env.PATH = old; vim.notify = show
+  if explorer then explorer.git_timeout_ms = 5000 end
+  for _, pid in ipairs(pids()) do if alive(pid) then vim.uv.kill(tonumber(pid), 'sigkill') end end
+  vim.cmd('silent! %bwipeout!')
+  local told = #texts == 1
+  return ok and replaced and ended and told,
+    ('%s replaced-one-stopped=%s deadline-stopped=%s pids=%s messages=%s'):format(tostring(err or ''), tostring(replaced), tostring(ended), table.concat(pids(), ','), vim.inspect(texts))
+end)
+
+-- A lookup on $PATH that never answers is stopped, says so, and can be asked again.
+check.global('program_lookups_are_bounded', function()
+  local lsp, tools = require('czernous.lsp'), require('czernous.tools')
+  local bin, empty = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(bin, 'p'); vim.fn.mkdir(empty, 'p')
+  vim.fn.writefile({ '#!/bin/sh', 'echo run >> "$0.log"', 'exec sleep 20' }, bin .. '/sh')
+  vim.fn.setfperm(bin .. '/sh', 'rwxr-xr-x')
+  local function runs() return vim.fn.filereadable(bin .. '/sh.log') == 1 and #vim.fn.readfile(bin .. '/sh.log') or 0 end
+  local old, ready, lsp_ms, tools_ms = vim.env.PATH, lsp.ready, lsp.lookup_timeout_ms, tools.timeout_ms
+  local texts, show = {}, vim.notify
+  vim.notify = function(m, l, o) if tostring(m):find('^Looking for') then texts[#texts + 1] = m end return show(m, l, o) end
+  local bad = {}
+  local ok, err = pcall(function()
+    lsp.servers.czfake = 'czfake' -- so there is always something left to look for
+    lsp.lookup_timeout_ms, tools.timeout_ms = 300, 300
+    vim.env.PATH = bin .. ':' .. old
+    for round = 1, 2 do
+      lsp.ready = false
+      lsp.refresh()
+      if not vim.wait(3000, function() return lsp.ready end, 20) then bad[#bad + 1] = 'language servers never ready, round ' .. round end
+      local answered = false
+      tools.locate({ 'czfake' }, function() answered = true end)
+      if not vim.wait(3000, function() return answered end, 20) then bad[#bad + 1] = 'no answer from tools.locate, round ' .. round end
+    end
+    if runs() ~= 4 then bad[#bad + 1] = 'shell started ' .. runs() .. ' times, want 4' end
+    vim.env.PATH = empty -- no `sh` at all
+    local recorded = #check.blocking
+    lsp.ready = false
+    lsp.refresh()
+    if not lsp.ready then bad[#bad + 1] = 'not ready without sh' end
+    tools.locate({ 'czfake' }, function() end)
+    -- Neovim itself asks executable() to word a failed start; not a call of the config's
+    for i = #check.blocking, recorded + 1, -1 do table.remove(check.blocking, i) end
+  end)
+  vim.env.PATH, vim.notify = old, show
+  lsp.servers.czfake, lsp.ready, lsp.lookup_timeout_ms, tools.timeout_ms = nil, ready, lsp_ms, tools_ms
+  if not ok then bad[#bad + 1] = tostring(err) end
+  if #texts ~= 6 then bad[#bad + 1] = 'messages: ' .. vim.inspect(texts) end
+  return #bad == 0, table.concat(bad, '; ')
+end)
+
+-- Opening a folder must not start the program its repository names as core.fsmonitor.
+check.global('explorer_git_status_runs_no_fsmonitor', function()
+  if vim.fn.executable('git') == 0 then return 'skip', 'git not on PATH' end
+  local dir, outside = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(dir, 'p'); vim.fn.mkdir(outside, 'p')
+  vim.fn.writefile({ '#!/bin/sh', 'touch "$0.ran"' }, outside .. '/monitor'); vim.fn.setfperm(outside .. '/monitor', 'rwxr-xr-x')
+  vim.fn.writefile({ 'one' }, dir .. '/a.txt')
+  local function git(...) return vim.system({ 'git', '-C', dir, ... }, { text = true }):wait(20000) end
+  git('init', '-q'); git('add', '.'); git('config', 'core.fsmonitor', outside .. '/monitor')
+  vim.cmd('silent! %bwipeout!')
+  require('oil').open(dir)
+  local shown = vim.wait(8000, function()
+    local ns = vim.api.nvim_get_namespaces().czernous_explorer_git
+    return ns ~= nil and #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {}) > 0
+  end, 50)
+  vim.cmd('silent! %bwipeout!')
+  local ran = vim.uv.fs_stat(outside .. '/monitor.ran') ~= nil
+  return shown and not ran, ('letters shown=%s monitor run=%s'):format(tostring(shown), tostring(ran))
+end)
+
 ---------------------------------------------------------------------------
 -- Stage 2b: debugging (<leader>b...)
 ---------------------------------------------------------------------------
@@ -2480,6 +2645,13 @@ check.global('test_commands_per_language', function()
   vim.cmd.edit(fixtures .. '/lua/init.lua')
   local none, why = test.command('file')
   if none or type(why) ~= 'string' then bad[#bad + 1] = 'lua: expected no command and a reason' end
+  -- a builder of the user's own is the one asked, for a language with or without ours
+  test.builders.lua = function(kind, file, dir) return { cmd = { 'mine', kind, file }, cwd = dir } end
+  local mine = test.command('file')
+  if not mine or mine.cmd[1] ~= 'mine' or mine.cmd[2] ~= 'file' or mine.cmd[3] ~= vim.fs.normalize(fixtures .. '/lua/init.lua') then
+    bad[#bad + 1] = "lua: the user's own builder was not asked"
+  end
+  test.builders.lua = nil
   vim.cmd('silent! %bwipeout!')
   return #bad == 0 and ran > 0, ('%d languages checked; %s'):format(ran, table.concat(bad, ' | '))
 end)

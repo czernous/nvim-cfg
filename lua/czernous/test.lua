@@ -9,7 +9,7 @@
 --
 --   Go          go test                  Rust   cargo test
 --   Java/Kotlin ./gradlew test (or mvn)  C#     dotnet test
---   JS / TS     bun test (bun.lock), else the project's vitest or jest
+--   JS / TS     bun test
 --   C / C++     CMake: build, then ctest (the project's `debug` test preset
 --               when CMakePresets.json has one, else the `build` folder)
 --   Python      pytest: `uv run pytest` in a uv project (uv.lock), else pytest
@@ -78,6 +78,11 @@ local no_test_here = 'The cursor is not inside a test: <leader>rf runs this file
 -- One builder per language: (kind, file, dir) -> { cmd, cwd } or nil, reason.
 -- `kind` is 'nearest', 'file' or 'all'.
 local builders = {}
+
+--- The builders, by filetype. Yours to replace or add to, for a runner this config
+--- does not carry: `require('czernous.test').builders.typescript = function(kind, file,
+--- dir) ... end` from your own Lua or a project's `.nvim.lua` (README, "Running tests").
+M.builders = builders
 
 function builders.go(kind, _, dir)
   if kind == 'all' then
@@ -188,16 +193,8 @@ end
 function builders.typescript(kind, file, dir)
   local root = folder_with(dir, { 'package.json' })
   if not root then return nil, 'No package.json above this file.' end
-  local runner, name_flag
-  if vim.uv.fs_stat(root .. '/bun.lock') or vim.uv.fs_stat(root .. '/bun.lockb') then
-    runner, name_flag = { 'bun', 'test' }, '-t'
-  elseif vim.uv.fs_stat(root .. '/node_modules/.bin/vitest') then
-    runner, name_flag = { 'node_modules/.bin/vitest', 'run' }, '-t'
-  elseif vim.uv.fs_stat(root .. '/node_modules/.bin/jest') then
-    runner, name_flag = { 'node_modules/.bin/jest' }, '-t'
-  else
-    return nil, 'No test runner found for this project (looked for bun.lock, then vitest and jest in node_modules).'
-  end
+  -- Bun's own runner, whatever the project installed: one runner, no lookup.
+  local runner, name_flag = { 'bun', 'test' }, '-t'
   if kind == 'all' then return { cmd = runner, cwd = root } end
   local cmd = vim.list_extend(vim.deepcopy(runner), { file })
   if kind == 'nearest' then

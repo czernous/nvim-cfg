@@ -1,4 +1,4 @@
--- Git integration. Keys are in keymaps.lua (groups 'Git' and 'Git hunks').
+-- Git integration. Keys are in keymaps.lua (groups 'Git' and 'Git changes').
 return {
   -- Loads on :Git (or <leader>gs).
   { 'tpope/vim-fugitive', cmd = { 'Git', 'G', 'Gdiffsplit', 'Gvdiffsplit', 'Gread', 'Gwrite', 'Gedit' } },

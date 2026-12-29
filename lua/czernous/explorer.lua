@@ -20,6 +20,9 @@ local M = {}
 
 local namespace = vim.api.nvim_create_namespace('czernous_explorer_git')
 local git_status_on = true
+-- How long one git question may take (a field so a check can shorten it).
+M.git_timeout_ms = 5000
+local running = {} -- buffer -> the git process asking about its folder
 
 local function warn(text) vim.notify(text, vim.log.levels.WARN) end
 
@@ -97,21 +100,46 @@ local function draw(buf, status)
   end
 end
 
+local function stop(buf)
+  if running[buf] then pcall(running[buf].kill, running[buf], 'sigterm') end
+  running[buf] = nil
+end
+
+local function git(buf, dir, args, done)
+  -- pcall: no `git` program at all is not an error worth a message here
+  local started, process = pcall(vim.system, args, { cwd = dir, timeout = M.git_timeout_ms },
+    function(r) vim.schedule(function() done(r) end) end)
+  if started then running[buf] = process end
+end
+
 --- Ask git about the folder shown in `buf` (background) and mark its entries.
 local function refresh(buf)
   if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].filetype ~= 'oil' then return end
+  stop(buf) -- an older question's answer is not wanted any more
   local dir = require('oil').get_current_dir(buf)
   if not git_status_on or not dir then return vim.api.nvim_buf_clear_namespace(buf, namespace, 0, -1) end
   -- several refreshes may be on their way; only the latest one's answer is drawn
   local request = (vim.b[buf].czernous_git_request or 0) + 1
   vim.b[buf].czernous_git_request = request
-  local script = 'git rev-parse --show-prefix && git -c core.quotepath=false status --porcelain -z --ignored -- .'
-  -- pcall: no `git` program at all is not an error worth a message here
-  pcall(vim.system, { 'sh', '-c', script }, { cwd = dir }, function(r)
-    vim.schedule(function()
-      if not vim.api.nvim_buf_is_valid(buf) or vim.b[buf].czernous_git_request ~= request then return end
-      draw(buf, r.code == 0 and git_status_on and parse(r.stdout or '') or {})
-    end)
+  local function current()
+    return vim.api.nvim_buf_is_valid(buf) and vim.b[buf].czernous_git_request == request
+  end
+  local function finish(r, output)
+    running[buf] = nil
+    if r.code == 124 then
+      warn(('Git status did not finish within %g s and was stopped; no git letters here.'):format(M.git_timeout_ms / 1000))
+    end
+    draw(buf, r.code == 0 and git_status_on and parse(output) or {})
+  end
+  -- core.fsmonitor=false: a repository's config can name a program there, and opening a folder must not start it
+  git(buf, dir, { 'git', '-c', 'core.fsmonitor=false', 'rev-parse', '--show-prefix' }, function(prefix)
+    if not current() then return end
+    if prefix.code ~= 0 then return finish(prefix) end
+    -- --no-optional-locks: a background question must not take the index lock
+    git(buf, dir, { 'git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '--ignored', '--', '.' },
+      function(r)
+        if current() then finish(r, prefix.stdout .. (r.stdout or '')) end
+      end)
   end)
 end
 

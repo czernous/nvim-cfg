@@ -4,8 +4,6 @@ return {
     Lua = {
       workspace = { checkThirdParty = false },
       telemetry = { enable = false },
-      -- Uncomment to silence lua_ls's noisy `missing-fields` warnings:
-      -- diagnostics = { disable = { 'missing-fields' } },
     },
   },
 }

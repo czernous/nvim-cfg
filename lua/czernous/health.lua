@@ -61,7 +61,7 @@ function M.check()
 
   health.start('czernous: formatters (<leader>f)')
   health.info('<leader>f uses a formatter program if one is on $PATH, otherwise the language server. :ConformInfo shows what would run for the current file.')
-  for _, program in ipairs({ 'stylua', 'biome', 'oxfmt', 'ruff', 'black', 'nixfmt', 'leptosfmt' }) do
+  for _, program in ipairs({ 'stylua', 'biome', 'oxfmt', 'ruff', 'black', 'nixfmt', 'alejandra', 'leptosfmt' }) do
     if found(program) then
       health.ok(('%s: %s'):format(program, vim.fn.exepath(program)))
     else
@@ -83,7 +83,7 @@ function M.check()
   health.start('czernous: colours')
   local theme = require('czernous.theme')
   health.info(('%s (%s)'):format(theme.current and theme.current.name or 'none', theme.source or 'not set up'))
-  health.info('A system palette file is followed by itself (stylix/palette.json, written by Stylix or by the workstation configuration); $NVIM_BASE16_PALETTE names any other base16 palette file.')
+  health.info('A system palette file is followed by itself (stylix/palette.json, written by Stylix or by any tool that writes the same file); $NVIM_BASE16_PALETTE names any other base16 palette file.')
 
   health.start('czernous: clipboard')
   if vim.fn.has('clipboard') == 1 then

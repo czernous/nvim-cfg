@@ -1,5 +1,8 @@
 # Stage 2a audit — plugins, performance, config critique
 
+Historical record of the audit of 2026-11-14; the current state is the
+[README](../../README.md) and the [decision records](../adr/).
+
 2026-11-14 · Neovim 0.12.4 (unpacked build) · timings from `tests/bench.sh`, fastest of
 10–12 runs · raw data in `docs/perf/data/` · nothing here has been changed in the live
 config yet. **Each verdict needs the owner's yes/no.**
@@ -22,7 +25,7 @@ The owner's 15 ms target is reachable **by loading on demand alone** — no plug
 given up for speed. The prototype's config adds roughly 9 ms on top of bare Neovim.
 Opening files also gets faster (less to load first), but those timings were unstable
 here and will be re-measured in the final benchmark. (Separately, the AppImage packaging
-cost ~75 ms per launch; replaced with an unpacked build at `~/.local/bin/nvim`. An earlier
+cost ~75 ms per launch; replaced with an unpacked build with an unpacked build. An earlier
 version of this document compared an AppImage baseline with unpacked candidates — corrected.)
 
 ## 2. Where startup time goes today
@@ -144,7 +147,7 @@ Structure: the registry works; group names should match the which-key prefixes o
   invocation (~1 s warm, ~2 s cold, even when nothing changes).
 
 ### Java formatting speed (owner question)
-The ~1 s (two hand-timed runs on the owner's project: 0.98 s warm, 2.03 s cold; not part of
+The ~1 s (two hand-timed runs on a real project: 0.98 s warm, 2.03 s cold; not part of
 the benchmark) is Gradle's start-up + configuration time, not Neovim's and not Spotless's
 formatting itself. Options: (a) keep exactness, accept ~1 s, async (today); (b) make
 `<leader>f` instant by giving jdtls the project's Eclipse formatter file (same formatter
@@ -165,6 +168,6 @@ Owner checkpoint, 2026-11-14:
 | Plugin manager | **Keep lazy.nvim** (ADR 0001 accepted) |
 | Java formatting | **Instant + exact on demand**: `<leader>f` = jdtls with the project's Eclipse formatter file; `<leader>F` = real Spotless |
 | All remaining verdicts and critique fixes | **Approved**: drop telescope-fzf-native, rhubarb, undotree plugin (→ built-in), our selection module (→ built-in `an`/`in`), Trouble; base16 theme; conform.nvim; load everything on demand; options and keymap fixes — owner tests afterwards and may veto; every key change is listed |
-| lualine | **Replace** (owner: "very ugly"): small built-in statusline, no plugin — mode, file, branch, diagnostics · filetype, position; nothing recomputed per cursor move |
+| lualine | **Replace**: small built-in statusline, no plugin — mode, file, branch, diagnostics · filetype, position; nothing recomputed per cursor move |
 | netrw banner | **Off** (owner: takes space, looks rough) |
 | UI direction (for 2b) | No file-tree sidebar; an on-demand floating explorer to see structure; splits are low priority (laptop; tmux/WM on Linux); a welcome screen with load time, only if free for performance (plain buffer drawn after startup) |

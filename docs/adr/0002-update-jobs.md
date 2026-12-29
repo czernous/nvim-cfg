@@ -1,7 +1,8 @@
 # ADR 0002 — Updates: proposed by a weekly job, adopted by merging
 
-Status: **proposed** (2026-11-15). In use since: the weekly job's pull requests are
-merged by the owner (the scheduled run of 2026-12-28 passed and its proposal was merged).
+Status: **accepted** (the owner, 2026-12-29; proposed 2026-11-15). The weekly job's
+pull requests are merged by the owner (the scheduled run of 2026-12-28 passed and its
+proposal was merged).
 
 Updated 2026-12-29: the job that moves the lock files can only read the repository; a
 second job, which runs nothing but git on the two lock files, pushes the proposal.
@@ -17,7 +18,8 @@ the plugins and `flake.lock` pins nixpkgs; Neovim itself is whatever the machine
 
 Two GitHub Actions workflows.
 
-- `checks.yml` runs on every push and can be called by another workflow. Job `linux`:
+- `checks.yml` runs on every push, every day on the main branch and by hand, and can be
+  called by another workflow. Job `linux`:
   clean Ubuntu runner, newest stable Neovim, plugins installed by lazy.nvim at the
   locked commits, `./tests/check.sh` and `--tripwires`. Job `nix`: `nix flake check`,
   `nix build .#neovim`, and a start of the built editor that must see every locked plugin.
@@ -25,7 +27,7 @@ Two GitHub Actions workflows.
   that to the branch `updates/auto`, calls `checks.yml` on it, then opens a pull
   request when everything passes or an issue saying what moved and what failed.
 
-No versions are named in either: each run downloads the newest stable Neovim, so a
+No Neovim version is named in either: each run downloads the newest stable Neovim, so a
 Neovim release is tested by the next run even when no plugin moved.
 
 ## Options considered

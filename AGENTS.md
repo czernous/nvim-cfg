@@ -6,12 +6,14 @@ goes ("Changing things").
 
 ## What must stay true
 
-- **Fast.** Only the plugin manager runs before the first screen; every plugin loads
-  on first use. Nothing blocks the editor: no synchronous process call, no lookup of a
+- **Fast.** Only the plugin manager runs before the first screen. Completion, the
+  language-server defaults, Mason and the key popup load just after it; every other
+  plugin loads on first use. Nothing blocks the editor: no synchronous process call, no lookup of a
   program on the start-up path.
 - **Portable.** Plain Lua. No machine-specific path, no hard-coded version. Tools come
-  from `$PATH`: the project's toolchain, a devshell or the system's packages. Nothing
-  is installed behind the user's back.
+  from `$PATH`: the project's toolchain, a devshell or the system's packages. No
+  language server, formatter or debugger is installed for the user. Plugins are fetched
+  on the first start and syntax parsers on first use.
 - **Calm.** No icons or special fonts, no AI features, no format-on-save, no inline
   error text. Colours come from one base16 palette through `lua/czernous/theme.lua`.
 - **One place per thing.** Keys only in `lua/czernous/keymaps.lua`; servers, formatters,
