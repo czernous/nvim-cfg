@@ -1,7 +1,8 @@
 # ADR 0002 — Updates: proposed by a weekly job, adopted by merging
 
-Status: **proposed** (2026-11-15). In use since: the weekly job's pull requests are
-merged by the owner (the scheduled run of 2026-12-28 passed and its proposal was merged).
+Status: **accepted** (the owner, 2026-12-29; proposed 2026-11-15). The weekly job's
+pull requests are merged by the owner (the scheduled run of 2026-12-28 passed and its
+proposal was merged).
 
 Updated 2026-12-29: the job that moves the lock files can only read the repository; a
 second job, which runs nothing but git on the two lock files, pushes the proposal.
