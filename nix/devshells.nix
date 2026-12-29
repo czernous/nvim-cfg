@@ -92,6 +92,8 @@ in
     with pkgs;
     [
       python3
+      uv # projects, environments and tools
+      pyright # types, completion, navigation
       ruff # formatter + linter
     ]
   );

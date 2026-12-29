@@ -42,7 +42,7 @@ local mason_packages = {
 
 function M.install_hint(name)
   local package = mason_packages[name]
-  return 'Prefer the project toolchain or devshell.'
+  return 'Prefer the project toolchain, a devshell or a system package.'
     .. (package and (' Manual fallback: :MasonInstall ' .. package) or ' Install its server on PATH.')
 end
 
