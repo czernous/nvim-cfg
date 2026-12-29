@@ -176,6 +176,10 @@ function M.uses_spotless(root)
   return uses_spotless[root]
 end
 
+-- How long Gradle may take before it is stopped (a field so a check can shorten it).
+M.spotless_timeout_ms = 120000
+local spotless_running = {} -- project root -> true while its Gradle runs
+
 --- <leader>F: run the Spotless IDE hook on the buffer (stdin -> stdout; its
 --- stderr says IS DIRTY / IS CLEAN).
 function M.spotless()
@@ -185,17 +189,26 @@ function M.spotless()
     vim.notify('Spotless: ' .. why .. '. Use <leader>f to format.', vim.log.levels.WARN)
     return
   end
+  if spotless_running[root] then
+    vim.notify('Spotless is still running in this project; wait for it to finish.', vim.log.levels.WARN)
+    return
+  end
   local file = vim.api.nvim_buf_get_name(buf)
   local tick = vim.api.nvim_buf_get_changedtick(buf)
   local input = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n') .. '\n'
-  vim.system({
+  spotless_running[root] = true
+  local started, why_not = pcall(vim.system, {
     root .. '/gradlew', '-q', 'spotlessApply',
     '-PspotlessIdeHook=' .. file, '-PspotlessIdeHookUseStdIn', '-PspotlessIdeHookUseStdOut',
-  }, { cwd = root, stdin = input, text = true }, function(r)
+  }, { cwd = root, stdin = input, text = true, timeout = M.spotless_timeout_ms }, function(r)
     vim.schedule(function()
+      spotless_running[root] = nil
       local stderr = r.stderr or ''
       local status = stderr:match('IS DIRTY') or stderr:match('IS CLEAN')
-      if r.code ~= 0 then
+      if r.code == 124 then
+        vim.notify(('Spotless did not finish within %g s and was stopped; buffer left as is.')
+          :format(M.spotless_timeout_ms / 1000), vim.log.levels.WARN)
+      elseif r.code ~= 0 then
         vim.notify('Spotless failed:\n' .. vim.trim(stderr):sub(1, 400), vim.log.levels.WARN)
       elseif not status then
         vim.notify('Spotless does not cover this file (it is not in any Spotless target). Use <leader>f.', vim.log.levels.WARN)
@@ -213,6 +226,10 @@ function M.spotless()
       end
     end)
   end)
+  if not started then
+    spotless_running[root] = nil
+    vim.notify('Spotless could not be started: ' .. tostring(why_not), vim.log.levels.WARN)
+  end
 end
 
 return M

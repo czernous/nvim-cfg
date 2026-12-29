@@ -1689,6 +1689,33 @@ check.global('spotless_failures_warn_and_keep_buffer', function()
   return #bad == 0, table.concat(bad, '; ')
 end)
 
+check.global('spotless_has_a_deadline', function()
+  local fmt = require('czernous.format')
+  local dir = fake_spotless_project({ '#!/bin/sh', 'exec sleep 20' })
+  vim.cmd('silent! %bwipeout!'); vim.cmd.edit(dir .. '/src/x.txt')
+  local old = fmt.spotless_timeout_ms
+  fmt.spotless_timeout_ms = 300
+  local texts, show = {}, vim.notify
+  vim.notify = function(m, l, o) texts[#texts + 1] = tostring(m); return show(m, l, o) end
+  fmt.spotless()
+  vim.wait(6000, function() return #texts > 0 end, 50)
+  vim.notify = show
+  fmt.spotless_timeout_ms = old
+  return #texts == 1 and texts[1]:find('did not finish', 1, true) ~= nil, vim.inspect(texts)
+end)
+
+check.global('spotless_runs_once_per_project', function()
+  local dir = fake_spotless_project({ '#!/bin/sh', 'echo run >> "$0.ran"', 'cat >/dev/null', 'sleep 1', 'echo "IS CLEAN" >&2' })
+  vim.cmd('silent! %bwipeout!'); vim.cmd.edit(dir .. '/src/x.txt')
+  local fmt = require('czernous.format')
+  local warned = count_warnings(function() fmt.spotless(); fmt.spotless(); vim.wait(2500) end)
+  local runs = #vim.fn.readfile(dir .. '/gradlew.ran')
+  -- once it has finished, the next press runs it again
+  count_warnings(function() fmt.spotless(); vim.wait(2500) end)
+  local after = #vim.fn.readfile(dir .. '/gradlew.ran')
+  return warned == 1 and runs == 1 and after == 2, ('warnings=%d runs=%d then %d'):format(warned, runs, after)
+end)
+
 check.global('spotless_key_outside_spotless_project_warns', function()
   local bad = {}
   -- a plain file, an unnamed buffer inside a Spotless project folder, a non-executable gradlew
