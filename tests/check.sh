@@ -8,6 +8,17 @@
 #   CHECK_CANARY=1 ./tests/check.sh       inject an error to prove errors are caught
 cd "$(dirname "$0")/.." || exit 1
 
+# The checks are of THIS checkout, not of whatever config Neovim would load: a copy
+# somewhere else used to be "checked" by loading ~/.config/nvim. Neovim finds a config
+# as $XDG_CONFIG_HOME/nvim, so the checkout's folder must have that name.
+here=$(pwd -P)
+if [ "$(basename "$here")" != nvim ]; then
+  echo "check.sh: this checkout is $here; Neovim loads a config only from a folder named nvim. Clone it as .../nvim and run again." >&2
+  exit 2
+fi
+XDG_CONFIG_HOME=$(dirname "$here")
+export XDG_CONFIG_HOME
+
 # The checks describe the built-in look: a Stylix palette on this machine (which
 # the config would follow) must not change their answers.
 export NVIM_BASE16_PALETTE="${NVIM_BASE16_PALETTE-builtin}"

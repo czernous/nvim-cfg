@@ -4,7 +4,8 @@
 #   1. moves lazy-lock.json to the newest commit of every plugin
 #      (nix/update-plugins.lua, the same thing `nix run .#update-plugins` does)
 #      and flake.lock to the newest nixpkgs (`nix flake update`);
-#   2. puts that proposal on the branch `updates/auto`;
+#   2. puts that proposal on the branch `updates/auto` (a second job, the only one
+#      that can write to the repository, and one that runs nothing it downloaded);
 #   3. runs checks.yml on it: the newest stable Neovim on plain Linux, and the
 #      Nix build;
 #   4. if everything passes, opens (or refreshes) a pull request -- merging it
@@ -25,10 +26,12 @@ on:
     - cron: '17 5 * * 1' # Mondays 05:17 UTC
   workflow_dispatch:
 
+# Each job gets only what it does. The job that downloads the newest Neovim, the
+# newest tools and Nix, and asks every plugin's repository, can only read: a release
+# of any of them that turned hostile finds no token that can write here. The job that
+# pushes runs nothing but git, on two files.
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 concurrency:
   group: update
@@ -39,14 +42,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
-      ref: ${{ steps.propose.outputs.ref }}
+      changed: ${{ steps.propose.outputs.changed }}
       moved: ${{ steps.propose.outputs.moved }}
     steps:
-      # The token that can push is not left in the checkout for later steps to
-      # find: only the push below is given it. The one action here that is not
-      # GitHub's own is pinned to an exact commit (.github/dependabot.yml
-      # proposes newer ones).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -55,8 +54,6 @@ jobs:
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Move the lock files to the newest versions
         id: propose
-        env:
-          PUSH_TOKEN: ${{ github.token }}
         run: |
           set +e
           nvim -l nix/update-plugins.lua > "$RUNNER_TEMP/plugins.txt" 2>&1; lookup=$?
@@ -77,11 +74,55 @@ jobs:
           cat "$RUNNER_TEMP/moved.txt"
           { echo 'moved<<END_OF_MOVED'; cat "$RUNNER_TEMP/moved.txt"; echo 'END_OF_MOVED'; } >> "$GITHUB_OUTPUT"
 
-          git add -A lazy-lock.json flake.lock 2>/dev/null || git add -A lazy-lock.json
-          if git diff --cached --quiet; then
+          if [ -z "$(git status --porcelain lazy-lock.json flake.lock)" ]; then
             echo "Nothing moved: the checks will run on the main branch as it is."
-            echo "ref=" >> "$GITHUB_OUTPUT"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          mkdir "$RUNNER_TEMP/locks"
+          cp lazy-lock.json flake.lock "$RUNNER_TEMP/locks/"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Hand the two lock files to the job that pushes
+        if: steps.propose.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: locks
+          path: ${{ runner.temp }}/locks/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Runs no downloaded program: git, and the two files the job above made. Those are
+  # read as lock files by the checks below before anything is offered for merging.
+  push:
+    needs: propose
+    if: needs.propose.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      ref: ${{ steps.push.outputs.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: locks
+          path: ${{ runner.temp }}/locks
+      - name: Put the proposal on the branch updates/auto
+        id: push
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+        run: |
+          # exactly the two files, and regular ones
+          for file in lazy-lock.json flake.lock; do
+            [ -f "$RUNNER_TEMP/locks/$file" ] && [ ! -L "$RUNNER_TEMP/locks/$file" ] || { echo "::error::$file is missing from the proposal"; exit 1; }
+            cp -- "$RUNNER_TEMP/locks/$file" "$file"
+          done
+          git add -- lazy-lock.json flake.lock
+          if git diff --cached --quiet; then
+            echo "::error::the proposal changes nothing"; exit 1
           fi
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
@@ -90,22 +131,28 @@ jobs:
           echo "ref=updates/auto" >> "$GITHUB_OUTPUT"
 
   checks:
-    needs: propose
+    needs: [propose, push]
+    # also when nothing moved (push is skipped): then the main branch is checked
+    if: always() && needs.propose.result == 'success' && (needs.push.result == 'success' || needs.push.result == 'skipped')
     uses: ./.github/workflows/checks.yml
     permissions:
       contents: read
     with:
-      ref: ${{ needs.propose.outputs.ref }}
+      ref: ${{ needs.push.outputs.ref }}
 
   report:
-    needs: [propose, checks]
-    if: always() && needs.propose.result == 'success'
+    needs: [propose, push, checks]
+    if: always() && needs.propose.result == 'success' && (needs.push.result == 'success' || needs.push.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      REF: ${{ needs.propose.outputs.ref }}
+      REF: ${{ needs.push.outputs.ref }}
       RESULT: ${{ needs.checks.result }}
       MOVED: ${{ needs.propose.outputs.moved }}
       LINUX: ${{ needs.checks.outputs.linux }}
