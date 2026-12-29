@@ -4,15 +4,18 @@ A lean, fast, calm Neovim setup that behaves like an IDE: code intelligence,
 fixes, formatting, debugging, test running, git, search. No AI features, no
 icons or special fonts, no file-tree sidebar, no tabs.
 
-- **Fast**: ready in about 9 ms (bare Neovim is about 4.5 ms). Only the plugin
-  manager runs before the first screen; every plugin loads on first use.
+- **Fast**: ready in about 9 ms headless, against about 4.5 ms for bare Neovim
+  (measured 2026-11-15, [docs/perf/results.md](docs/perf/results.md)). Only the plugin
+  manager runs before the first screen. Completion, the language-server defaults,
+  Mason and the key popup load just after it; everything else on first use.
 - **Portable**: plain Lua. No operating-system or machine-specific code, no
   hard-coded versions or paths. Tools (language servers, formatters, debuggers)
   come from `$PATH`: the language toolchain, a devshell, or your packages.
-- **Checked**: 130 automated checks, including rules ("no blocking calls",
+- **Checked**: automated checks, including rules ("no blocking calls",
   "nothing loads at startup") that are themselves proven able to fail.
 
-Needs **Neovim 0.12 or newer**. Linux and macOS (WSL included); not native Windows.
+Needs **Neovim 0.12 or newer**. Tested on Linux x86_64, WSL2 included. macOS and
+aarch64: not run. Not native Windows.
 
 Contents: [Install](#install) · [First five minutes](#first-five-minutes) ·
 [Keys](#keys) · [Languages and tools](#languages-and-tools) ·
@@ -26,12 +29,14 @@ Without Nix:
 
 ```sh
 git clone https://github.com/czernous/nvim-cfg ~/.config/nvim
-nvim            # first start installs the plugins (needs git and a network)
+nvim            # first start downloads the plugins (needs git and a network)
 ```
 
 Then run `:checkhealth czernous`. It lists every program the config looks for,
-whether it was found, and what stops working without it. Nothing is installed
-behind your back; a missing tool produces one clear message when you need it.
+whether it was found, and what stops working without it. No language server,
+formatter or debugger is installed for you; a missing one produces one clear message
+when you need it. Plugins are downloaded on the first start and syntax parsers on
+first use (`NVIM_TS_AUTO_INSTALL=0` turns the parser downloads off).
 
 The basics it expects on `$PATH`:
 
@@ -80,7 +85,7 @@ to rename, `dd` + `:w` to delete, `o` + name + `:w` for a new file, **`gm` to mo
 by typing the destination** (like `mv`; folders are created), `g?` for all keys.
 Letters after a name are its git status (`M` modified, `A` added, `?` new, `!` ignored).
 
-Keys that changed from older versions of this config: `docs/perf/changed-keys.md`.
+Keys that changed from older versions of this config: `docs/changed-keys.md`.
 
 ## Languages and tools
 
@@ -92,14 +97,15 @@ Project-local server discovery and environment changes after startup are not yet
 | Go | `gopls` | gopls | staticcheck (in gopls) | `dlv` | `go test` |
 | Rust | `rust-analyzer` | rustfmt (via server) | clippy, when installed | `lldb-dap` or `codelldb` | `cargo test` |
 | C / C++ | `clangd` (finds a CMake-preset build's `build/<preset>/compile_commands.json` by itself; a project's `.clangd` wins) | clang-format via clangd (the project's `.clang-format`) | clang-tidy via clangd (the project's `.clang-tidy`) | `lldb-dap` or `codelldb` | CMake: build, then `ctest` (the `debug` test preset, else the `build` folder); Catch2 and GoogleTest names |
-| Java | `jdtls` | jdtls with the project's Eclipse profile; `Space F` runs Spotless | – | not yet (planned with Nix) | `./gradlew test` or `mvn test` |
-| Kotlin | `kotlin-language-server` | server | – | not yet | `./gradlew test` |
+| Java | `jdtls` | jdtls with the project's Eclipse profile; `Space F` runs Spotless | – | not supported | `./gradlew test` or `mvn test` |
+| Kotlin | `kotlin-language-server` | server | – | not supported | `./gradlew test` |
 | C# | `csharp-ls` | server | – | `netcoredbg` | `dotnet test` |
 | TypeScript / JavaScript | `vtsls` | `biome` or `oxfmt` (project's own copy first) | `biome` | – | `bun test` |
 | Lua | `lua-language-server` | `stylua` | – | – | – |
-| Python | `pyright-langserver` | `ruff` | `ruff` | – | `uv run pytest` in a uv project (`uv.lock`), else `pytest` |
+| Python | `pyright-langserver` | `ruff` (else `black`) | `ruff` | – | `uv run pytest` in a uv project (`uv.lock`), else `pytest` |
 | Astro | `astro-ls` plus a TypeScript SDK | – | server | – | – |
 
+- Nix files are formatted by `nixfmt`, else `alejandra`.
 - **Problems are reported, never auto-fixed.** No format-on-save, no inline
   error text. Counts are in the status line (`E2 W1`); `Space e e` lists them;
   `fix` appears in the status line when the line under the cursor has a fix
@@ -110,7 +116,8 @@ Project-local server discovery and environment changes after startup are not yet
   across toolchains remains future work.
 - Set `NVIM_TS_AUTO_INSTALL=0` to disable automatic parser downloads while retaining
   existing local syntax. Provision explicitly with `:TSInstall` or the bootstrap
-  command `NVIM_TS_AUTO_INSTALL=0 nvim --headless "+luafile tests/install-parsers.lua"`.
+  command `NVIM_TS_AUTO_INSTALL=0 nvim --headless "+luafile tests/install-parsers.lua"`,
+  run in the clone.
 - Syntax support installs parser/query bundles from the locked Tree-sitter plugin;
   first use can require network access, the Tree-sitter CLI and a C compiler.
   Highlighting and semantic language support are separate capabilities.
@@ -122,6 +129,14 @@ Project-local server discovery and environment changes after startup are not yet
   `:MasonInstall <server>` as a manual fallback for a server no package has.
 - Completion appears as you type (Enter accepts, Tab / Shift-Tab move).
   Nothing closes brackets for you.
+
+### Per-project settings
+
+A project may carry a `.nvim.lua` (for example a language server or a test runner
+only that project uses). **It is code and runs with your permissions.** Neovim asks
+before running a file it has not been told to trust, and remembers the answer; read
+the file first, and deny it (or run `:trust ++deny` on it) to refuse. See `:help exrc`
+and `:help :trust`.
 
 ## Colours
 
@@ -184,7 +199,7 @@ The rules (documented at the top of `theme.lua`, each with a check):
    editor's (1.3:1 or more) and text on it is readable (4.5:1). A palette that
    falls short is adjusted just far enough (Material Palenight's selection, for
    one); the others look exactly as their authors made them;
-4. the result is cached, so a normal start replays it in under a millisecond;
+4. the result is cached: a normal start replays it without loading the theme plugin;
 5. calm code: names are plain text, punctuation is muted, all keywords share one
    colour, comments are muted but readable, the matching bracket stands out;
 6. every border is the same quiet colour and every popup title looks the same,
@@ -261,8 +276,7 @@ What `update` does with the result:
 - **nothing moved**: the checks still run on the main branch, so a new Neovim release
   is tested against the config as it is; a failure becomes an issue.
 
-Nothing reaches the main branch by itself. Scheduled runs only start once
-`.github/workflows/` is on the default branch.
+Nothing reaches the main branch by itself.
 
 One-time setting for the pull request: repository *Settings > Actions > General >
 Allow GitHub Actions to create and approve pull requests*. Without it the job opens an
@@ -338,6 +352,9 @@ Environment variables the config reads:
 | `NVIM_BASE16_PALETTE` | path to a palette file, or `builtin` |
 | `NVIM_PLUGIN_ROOT` | folder holding the plugins; then nothing is installed or updated (Nix sets it) |
 | `NVIM_CONFIG_ROOT` | folder holding this config when it is not `~/.config/nvim` (Nix sets it) |
+| `NVIM_TS_AUTO_INSTALL` | `0` turns automatic syntax parser downloads off |
+| `JDTLS_JVM_ARGS` | extra JVM arguments for `jdtls`, separated by spaces |
+| `JAVA_HOME` | the JDK `jdtls` is told to use as the default runtime for projects |
 
 ## Troubleshooting
 
@@ -349,4 +366,6 @@ Environment variables the config reads:
 | colours look wrong after changing palettes or plugins | restart Neovim (the cache rebuilds itself); `:checkhealth czernous` says which palette is in use |
 | a system theme change (Stylix, or whatever writes the palette file) is not picked up | it applies on the next start of Neovim |
 | slow start | `nvim --startuptime /tmp/start.log .` and read the largest steps; `./tests/bench.sh` for numbers |
+| the first start says it cannot fetch the plugin manager | `git` and the network; each git step is stopped after 60 s, and the next start tries again |
+| a "did not finish" message | a program was stopped: Spotless after 120 s, the lookup of programs on `$PATH` after 10 s, git status in the folder view after 5 s |
 | `Space y` does not reach the system clipboard | install a clipboard tool (see Install) |
