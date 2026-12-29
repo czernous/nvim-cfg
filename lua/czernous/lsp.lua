@@ -118,6 +118,8 @@ end
 --- found. Runs in a background shell: on machines whose $PATH has slow entries
 --- (network or Windows mounts) every miss costs ~100ms, so this never blocks.
 local refreshing, again = false, false
+-- How long the lookup may take before it is stopped (a field so a check can shorten it).
+M.lookup_timeout_ms = 10000
 function M.refresh()
   -- One lookup at a time; a request arriving meanwhile triggers one more afterwards
   -- (several packages finishing a Mason install would otherwise race).
@@ -129,32 +131,43 @@ function M.refresh()
   end
   if #names == 0 then M.ready = true; refreshing = false; return end
   local script = 'for e in "$@"; do command -v "$e" >/dev/null 2>&1 && echo "$e"; done'
-  vim.system(vim.list_extend({ 'sh', '-c', script, 'sh' }, exes), { text = true }, function(r)
-    vim.schedule(function()
-      local found, new = {}, {}
+  local function answered(r)
+    local found, new = {}, {}
+    if r.code == 124 then -- treated as "none found"
+      vim.notify(('Looking for language servers did not finish within %g s (a folder on $PATH may not answer).')
+        :format(M.lookup_timeout_ms / 1000), vim.log.levels.WARN)
+    else
       for line in (r.stdout or ''):gmatch('[^\n]+') do found[line] = true end
-      for i, name in ipairs(names) do
-        if found[exes[i]] then new[#new + 1] = name end
+    end
+    for i, name in ipairs(names) do
+      if found[exes[i]] then new[#new + 1] = name end
+    end
+    local function enable()
+      if #new > 0 then
+        vim.lsp.enable(new)
+        vim.list_extend(M.enabled, new)
+        table.sort(M.enabled)
       end
-      local function enable()
-        if #new > 0 then
-          vim.lsp.enable(new)
-          vim.list_extend(M.enabled, new)
-          table.sort(M.enabled)
-        end
-        M.ready = true
-        refreshing = false
-        if again then again = false; M.refresh() end
-      end
-      -- Neovim only attaches already-open buffers once startup has finished,
-      -- so if we got here early (something waited during startup), wait for it.
-      if vim.v.vim_did_enter == 1 then
-        enable()
-      else
-        vim.api.nvim_create_autocmd('VimEnter', { once = true, callback = enable })
-      end
+      M.ready = true
+      refreshing = false
+      if again then again = false; M.refresh() end
+    end
+    -- Neovim only attaches already-open buffers once startup has finished,
+    -- so if we got here early (something waited during startup), wait for it.
+    if vim.v.vim_did_enter == 1 then
+      enable()
+    else
+      vim.api.nvim_create_autocmd('VimEnter', { once = true, callback = enable })
+    end
+  end
+  local started = pcall(vim.system, vim.list_extend({ 'sh', '-c', script, 'sh' }, exes),
+    { text = true, timeout = M.lookup_timeout_ms }, function(r)
+      vim.schedule(function() answered(r) end)
     end)
-  end)
+  if not started then
+    vim.notify('Looking for language servers failed: `sh` could not be started.', vim.log.levels.WARN)
+    answered({ code = 1 })
+  end
 end
 
 --- Is a language server for this buffer on its way (found and enabled, or

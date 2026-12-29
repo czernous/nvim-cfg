@@ -2303,7 +2303,48 @@ check.global('explorer_git_status_is_bounded', function()
   vim.cmd('silent! %bwipeout!')
   local told = #texts == 1
   return ok and replaced and ended and told,
-    ('%s replaced-one-stopped=%s deadline-stopped=%s messages=%s'):format(tostring(err or ''), tostring(replaced), tostring(ended), vim.inspect(texts))
+    ('%s replaced-one-stopped=%s deadline-stopped=%s pids=%s messages=%s'):format(tostring(err or ''), tostring(replaced), tostring(ended), table.concat(pids(), ','), vim.inspect(texts))
+end)
+
+-- A lookup on $PATH that never answers is stopped, says so, and can be asked again.
+check.global('program_lookups_are_bounded', function()
+  local lsp, tools = require('czernous.lsp'), require('czernous.tools')
+  local bin, empty = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(bin, 'p'); vim.fn.mkdir(empty, 'p')
+  vim.fn.writefile({ '#!/bin/sh', 'echo run >> "$0.log"', 'exec sleep 20' }, bin .. '/sh')
+  vim.fn.setfperm(bin .. '/sh', 'rwxr-xr-x')
+  local function runs() return vim.fn.filereadable(bin .. '/sh.log') == 1 and #vim.fn.readfile(bin .. '/sh.log') or 0 end
+  local old, ready, lsp_ms, tools_ms = vim.env.PATH, lsp.ready, lsp.lookup_timeout_ms, tools.timeout_ms
+  local texts, show = {}, vim.notify
+  vim.notify = function(m, l, o) if tostring(m):find('^Looking for') then texts[#texts + 1] = m end return show(m, l, o) end
+  local bad = {}
+  local ok, err = pcall(function()
+    lsp.servers.czfake = 'czfake' -- so there is always something left to look for
+    lsp.lookup_timeout_ms, tools.timeout_ms = 300, 300
+    vim.env.PATH = bin .. ':' .. old
+    for round = 1, 2 do
+      lsp.ready = false
+      lsp.refresh()
+      if not vim.wait(3000, function() return lsp.ready end, 20) then bad[#bad + 1] = 'language servers never ready, round ' .. round end
+      local answered = false
+      tools.locate({ 'czfake' }, function() answered = true end)
+      if not vim.wait(3000, function() return answered end, 20) then bad[#bad + 1] = 'no answer from tools.locate, round ' .. round end
+    end
+    if runs() ~= 4 then bad[#bad + 1] = 'shell started ' .. runs() .. ' times, want 4' end
+    vim.env.PATH = empty -- no `sh` at all
+    local recorded = #check.blocking
+    lsp.ready = false
+    lsp.refresh()
+    if not lsp.ready then bad[#bad + 1] = 'not ready without sh' end
+    tools.locate({ 'czfake' }, function() end)
+    -- Neovim itself asks executable() to word a failed start; not a call of the config's
+    for i = #check.blocking, recorded + 1, -1 do table.remove(check.blocking, i) end
+  end)
+  vim.env.PATH, vim.notify = old, show
+  lsp.servers.czfake, lsp.ready, lsp.lookup_timeout_ms, tools.timeout_ms = nil, ready, lsp_ms, tools_ms
+  if not ok then bad[#bad + 1] = tostring(err) end
+  if #texts ~= 6 then bad[#bad + 1] = 'messages: ' .. vim.inspect(texts) end
+  return #bad == 0, table.concat(bad, '; ')
 end)
 
 ---------------------------------------------------------------------------
