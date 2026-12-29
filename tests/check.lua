@@ -1848,6 +1848,17 @@ check.global('builtin_undotree_key', function()
   return ok and opened, ('ok=%s opened a window=%s %s'):format(tostring(ok), tostring(opened), tostring(err or ''))
 end)
 
+check.global('make_executable_takes_any_file_name', function()
+  local dir = vim.fn.tempname(); vim.fn.mkdir(dir, 'p')
+  local path = dir .. '/my script;true.sh'
+  vim.fn.writefile({ '#!/bin/sh' }, path); vim.fn.setfperm(path, 'rw-r-----')
+  vim.cmd('silent! %bwipeout!'); vim.cmd.edit(vim.fn.fnameescape(path))
+  vim.api.nvim_feedkeys(vim.keycode('<leader>x'), 'x', false)
+  local perm = vim.fn.getfperm(path)
+  vim.cmd('silent! %bwipeout!')
+  return perm == 'rwxr-x---', 'permissions are ' .. perm
+end)
+
 check.global('clipboard_keys_in_visual', function()
   local bad = {}
   for _, lhs in ipairs({ '<leader>y', '<leader>d' }) do

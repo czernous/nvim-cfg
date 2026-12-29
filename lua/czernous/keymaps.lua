@@ -129,7 +129,19 @@ M.groups = {
       { 'n', '<leader>s', [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]], desc = 'Replace the word under the cursor everywhere (live preview)' },
       { 'n', '<leader>f', function() require('czernous.format').format() end, desc = 'Format this file' },
       { 'n', '<leader>F', function() require('czernous.format').spotless() end, desc = 'Format with Spotless (exact; Gradle projects)' },
-      { 'n', '<leader>x', '<cmd>!chmod +x %<CR>', desc = 'Make this file executable' },
+      { 'n', '<leader>x', function()
+        -- no shell: a file name is never read as a command
+        local path = vim.api.nvim_buf_get_name(0)
+        local stat = path ~= '' and vim.uv.fs_stat(path)
+        if not stat or stat.type ~= 'file' then
+          vim.notify('Not made executable: this buffer is not a saved file', vim.log.levels.WARN)
+          return
+        end
+        -- x for the owner, and for whoever else may read it
+        local x = bit.bor(bit.rshift(bit.band(stat.mode, tonumber('444', 8)), 2), tonumber('100', 8))
+        local ok, err = vim.uv.fs_chmod(path, bit.bor(stat.mode % 4096, x))
+        if not ok then vim.notify('Not made executable: ' .. tostring(err), vim.log.levels.WARN) end
+      end, desc = 'Make this file executable' },
       { 'n', '<leader><leader>', function()
         if vim.bo.filetype == 'lua' or vim.bo.filetype == 'vim' then
           vim.cmd('source %')
