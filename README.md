@@ -282,7 +282,7 @@ CHECK_ONLY='^theme|^stylix' ./tests/check.sh    # only matching checks
 
 A check that needs a tool this machine lacks is reported as `SKIP` with the
 reason. Measurements and how they were taken: `docs/perf/`. Decisions and their
-reasons: `docs/adr/`, `docs/superpowers/specs/`.
+reasons: `docs/adr/`. The rules for a change: `AGENTS.md`.
 
 ## Layout
 
