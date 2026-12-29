@@ -2358,6 +2358,26 @@ check.global('program_lookups_are_bounded', function()
   return #bad == 0, table.concat(bad, '; ')
 end)
 
+-- Opening a folder must not start the program its repository names as core.fsmonitor.
+check.global('explorer_git_status_runs_no_fsmonitor', function()
+  if vim.fn.executable('git') == 0 then return 'skip', 'git not on PATH' end
+  local dir, outside = vim.fn.tempname(), vim.fn.tempname()
+  vim.fn.mkdir(dir, 'p'); vim.fn.mkdir(outside, 'p')
+  vim.fn.writefile({ '#!/bin/sh', 'touch "$0.ran"' }, outside .. '/monitor'); vim.fn.setfperm(outside .. '/monitor', 'rwxr-xr-x')
+  vim.fn.writefile({ 'one' }, dir .. '/a.txt')
+  local function git(...) return vim.system({ 'git', '-C', dir, ... }, { text = true }):wait(20000) end
+  git('init', '-q'); git('add', '.'); git('config', 'core.fsmonitor', outside .. '/monitor')
+  vim.cmd('silent! %bwipeout!')
+  require('oil').open(dir)
+  local shown = vim.wait(8000, function()
+    local ns = vim.api.nvim_get_namespaces().czernous_explorer_git
+    return ns ~= nil and #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {}) > 0
+  end, 50)
+  vim.cmd('silent! %bwipeout!')
+  local ran = vim.uv.fs_stat(outside .. '/monitor.ran') ~= nil
+  return shown and not ran, ('letters shown=%s monitor run=%s'):format(tostring(shown), tostring(ran))
+end)
+
 ---------------------------------------------------------------------------
 -- Stage 2b: debugging (<leader>b...)
 ---------------------------------------------------------------------------

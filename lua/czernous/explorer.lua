@@ -131,11 +131,12 @@ local function refresh(buf)
     end
     draw(buf, r.code == 0 and git_status_on and parse(output) or {})
   end
-  git(buf, dir, { 'git', 'rev-parse', '--show-prefix' }, function(prefix)
+  -- core.fsmonitor=false: a repository's config can name a program there, and opening a folder must not start it
+  git(buf, dir, { 'git', '-c', 'core.fsmonitor=false', 'rev-parse', '--show-prefix' }, function(prefix)
     if not current() then return end
     if prefix.code ~= 0 then return finish(prefix) end
     -- --no-optional-locks: a background question must not take the index lock
-    git(buf, dir, { 'git', '--no-optional-locks', '-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '--ignored', '--', '.' },
+    git(buf, dir, { 'git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '--ignored', '--', '.' },
       function(r)
         if current() then finish(r, prefix.stdout .. (r.stdout or '')) end
       end)
