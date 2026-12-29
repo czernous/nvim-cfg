@@ -8,6 +8,7 @@
 # No versions are named: each attribute is nixpkgs' current default.
 { pkgs, neovim }:
 let
+  inherit (pkgs) lib stdenv;
   shell =
     name: packages:
     pkgs.mkShell {
@@ -37,6 +38,8 @@ in
       clippy # lints, shown as you save
       rustfmt
       lldb # debugger: lldb-dap
+    ]
+    ++ lib.optionals stdenv.isLinux [
       mold # fast linker; a project opts in (docs/nix.md)
     ]
   );
@@ -49,6 +52,8 @@ in
       cmake
       ninja
       lldb # debugger: lldb-dap
+    ]
+    ++ lib.optionals stdenv.isLinux [
       mold # fast linker; a project opts in (docs/nix.md)
     ]
   );

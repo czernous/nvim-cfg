@@ -24,8 +24,7 @@
   #   nix run .#update-plugins    update the plugins (rewrites lazy-lock.json)
   #   homeManagerModules.default  programs.czernous-nvim.enable = true;
   #
-  # NOT YET EVALUATED: written on a machine without Nix. Run `nix flake check`
-  # and `nix build .#neovim` before relying on it (see docs/nix.md).
+  # What is run in CI and what is not: docs/nix.md.
   #
   # No versions are named here: flake.lock pins nixpkgs (`nix flake update`
   # moves it); lazy-lock.json pins the plugins (`:Lazy update` moves it).

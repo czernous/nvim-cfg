@@ -1,8 +1,14 @@
 # Nix
 
-Status: **the flake has not been evaluated yet** — it was written on a machine
-without Nix. What *is* checked (by `./tests/check.sh`, no Nix needed) is the
-contract the flake relies on:
+Run in CI on x86_64-linux at every push (job `nix` in
+`.github/workflows/checks.yml`): `nix flake check`, `nix build .#neovim`, and a start
+of the built editor that must see every locked plugin.
+
+Not run anywhere: the devshells, `neovim-lazy`, the home-manager module and the NixOS
+snippet below, aarch64-linux, aarch64-darwin, and `./tests/check.sh` against the built
+package.
+
+Also checked, by `./tests/check.sh` without Nix, is the contract the flake relies on:
 
 | Check | What it proves |
 |---|---|
@@ -21,13 +27,13 @@ nix run github:czernous/nvim-cfg                 # try it
 nix profile install github:czernous/nvim-cfg     # install for your user
 ```
 
-NixOS, without home-manager (with the flake as input `nvim-cfg`):
+NixOS, without home-manager (with the flake as input `nvim-cfg`; not run):
 
 ```nix
-environment.systemPackages = [ inputs.nvim-cfg.packages.${pkgs.system}.default ];
+environment.systemPackages = [ inputs.nvim-cfg.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 ```
 
-With home-manager: `imports = [ inputs.nvim-cfg.homeManagerModules.default ];`
+With home-manager (not run): `imports = [ inputs.nvim-cfg.homeManagerModules.default ];`
 and `programs.czernous-nvim.enable = true;` (it installs the same package and
 sets `EDITOR`).
 
@@ -35,11 +41,9 @@ The self-contained package keeps its data (history, compiled parsers, the
 palette you picked) under the name `czernous-nvim` (`~/.local/share/czernous-nvim`
 ...), apart from a plain `~/.config/nvim` setup on the same machine.
 
-## First run on a Nix machine
+## Commands
 
-The `nix` job in `.github/workflows/checks.yml` does this on every push (evaluate,
-build, start), and the weekly `update` job creates and moves `flake.lock`; see
-"Automatic updates" in the README.
+The weekly `update` job moves `flake.lock`; see "Automatic updates" in the README.
 
 ```sh
 nix flake check                 # evaluates everything
@@ -47,16 +51,6 @@ nix build .#neovim              # the self-contained package
 nix develop .#go                # a devshell; also rust, cpp, java, dotnet, web, lua, python
 nix run .#update-plugins        # in a clone: move lazy-lock.json to the newest commits
 ```
-
-Things most likely to need a fix on first evaluation:
-
-- `nix/plugins.nix` fetches each plugin with `builtins.fetchGit` by commit. If a
-  fetch fails the error names the plugin.
-- package names in `nix/devshells.nix` are nixpkgs' current ones as far as known
-  (`delve`, `lldb`, `jdt-language-server`, `csharp-ls`, `netcoredbg`, `vtsls`...).
-- `nix/package.nix` passes `--cmd 'set rtp^=<config>' -u <config>/init.lua` to
-  Neovim through the wrapper; the same command line is what the check
-  `runs_from_another_config_folder` runs here.
 
 ## A faster linker (mold)
 
@@ -88,8 +82,8 @@ plugin's repository for its newest commit (or newest release, for the plugins
 that follow releases), rewrites `lazy-lock.json` in the layout lazy.nvim itself
 writes, and prints what moved (`^ which-key.nvim 0000000 -> 3aab214 (main)`).
 `--check` only shows. It also runs without Nix: `nvim -l nix/update-plugins.lua`.
-Tested on this machine against the real repositories (a branch plugin and a
-release plugin); the rewritten file was byte-identical to lazy.nvim's.
+Tried on 2026-11-15 against the real repositories (a branch plugin and a release
+plugin): the rewritten file was byte-identical to lazy.nvim's.
 
 Every plugin the config uses is fetched this way, so none is left for lazy.nvim
 to install. No plugin here has a compiled part (completion uses its Lua matcher
@@ -112,13 +106,12 @@ without `#`); delete the file to go back to the built-in palette.
 
 ## Performance with and without Nix
 
-Measured so far, on a machine without Nix (`./tests/bench.sh`, headless, 3
+Measured on 2026-11-15 on a machine without Nix (`./tests/bench.sh`, headless, 3
 alternating rounds of 10 starts, best start of each round): plugins from lazy's
 own folder -- ready 10.0, 9.3, 9.7 ms; plugins from a supplied read-only folder
 shaped like the Nix one -- 10.0, 9.9, 12.3 ms (the last round ran while other
 measurements were using the machine). No difference beyond run-to-run noise in
 the two clean rounds.
 
-Still to measure on a Nix machine (same command, same table in
-`docs/perf/results.md`): `nix build .#neovim` and `.#neovim-lazy` against a
+No raw data was kept. Not measured on a Nix machine: `nix build .#neovim` and `.#neovim-lazy` against a
 plain install of the same Neovim version.
