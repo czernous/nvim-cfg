@@ -95,7 +95,7 @@ Project-local server discovery and environment changes after startup are not yet
 | Java | `jdtls` | jdtls with the project's Eclipse profile; `Space F` runs Spotless | – | not yet (planned with Nix) | `./gradlew test` or `mvn test` |
 | Kotlin | `kotlin-language-server` | server | – | not yet | `./gradlew test` |
 | C# | `csharp-ls` | server | – | `netcoredbg` | `dotnet test` |
-| TypeScript / JavaScript | `vtsls` | `biome` or `oxfmt` (project's own copy first) | `biome` | – | `bun test`, or the project's vitest / jest |
+| TypeScript / JavaScript | `vtsls` | `biome` or `oxfmt` (project's own copy first) | `biome` | – | `bun test` |
 | Lua | `lua-language-server` | `stylua` | – | – | – |
 | Python | `pyright-langserver` | `ruff` | `ruff` | – | `uv run pytest` in a uv project (`uv.lock`), else `pytest` |
 | Astro | `astro-ls` plus a TypeScript SDK | – | server | – | – |
@@ -135,8 +135,7 @@ Where the palette comes from, first match wins:
    path means "ignore Stylix");
 2. **the system's palette file**: `~/.config/stylix/palette.json` or
    `/etc/stylix/palette.json` is found by itself. Stylix writes it on NixOS and
-   home-manager; any other setup may write the same file (the author's Arch
-   configuration does, at every theme change). Nothing to
+   home-manager; any other tool may write the same file. Nothing to
    configure; change the system theme and Neovim follows on its next start;
 3. the built-in palettes in `palettes/`: Catppuccin Mocha on a dark terminal,
    Catppuccin Latte on a light one.
@@ -211,6 +210,22 @@ for the built program to run.
 the project, `Space r l` the last run again. The project's own command runs in a
 floating terminal, so you see exactly what the tool prints. `q` closes it;
 Enter on a `file:line` jumps there. The file is saved first.
+
+Each language has one runner (the table above); for JavaScript and TypeScript it is
+`bun test`. A runner this config does not carry is yours to add, for one project in
+its `.nvim.lua` or for all in your own Lua: a function per filetype that returns the
+command and the folder to run it in. For example, Vitest for one project:
+
+```lua
+require('czernous.test').builders.typescript = function(kind, file, dir)
+  local root = vim.fs.root(dir, 'package.json')
+  local cmd = { root .. '/node_modules/.bin/vitest', 'run' }
+  if kind ~= 'all' then cmd[#cmd + 1] = file end
+  return { cmd = cmd, cwd = root }
+end
+```
+
+`kind` is `nearest`, `file` or `all`. Such a runner is not tested here.
 
 ## Nix
 

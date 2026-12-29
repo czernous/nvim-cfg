@@ -2480,6 +2480,13 @@ check.global('test_commands_per_language', function()
   vim.cmd.edit(fixtures .. '/lua/init.lua')
   local none, why = test.command('file')
   if none or type(why) ~= 'string' then bad[#bad + 1] = 'lua: expected no command and a reason' end
+  -- a builder of the user's own is the one asked, for a language with or without ours
+  test.builders.lua = function(kind, file, dir) return { cmd = { 'mine', kind, file }, cwd = dir } end
+  local mine = test.command('file')
+  if not mine or mine.cmd[1] ~= 'mine' or mine.cmd[2] ~= 'file' or mine.cmd[3] ~= vim.fs.normalize(fixtures .. '/lua/init.lua') then
+    bad[#bad + 1] = "lua: the user's own builder was not asked"
+  end
+  test.builders.lua = nil
   vim.cmd('silent! %bwipeout!')
   return #bad == 0 and ran > 0, ('%d languages checked; %s'):format(ran, table.concat(bad, ' | '))
 end)

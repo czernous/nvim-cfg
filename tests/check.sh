@@ -22,11 +22,16 @@ export XDG_CONFIG_HOME
 # The checks describe the built-in look: a Stylix palette on this machine (which
 # the config would follow) must not change their answers.
 export NVIM_BASE16_PALETTE="${NVIM_BASE16_PALETTE-builtin}"
-# ...nor must what this user has chosen and remembered (palette, softness):
-# the checks get a state folder of their own.
-XDG_STATE_HOME="$(mktemp -d "${TMPDIR:-/tmp}/nvim-check-state.XXXXXX")"
-export XDG_STATE_HOME
-trap 'rm -rf "$XDG_STATE_HOME"' EXIT
+# ...nor must what this user has chosen and remembered (palette, softness), and a run
+# must not write into the caches the user's own Neovim reads (the saved theme, compiled
+# Lua): the checks get a state folder and a cache folder of their own.
+# The data folder is NOT separate: the checks use the plugins, parsers and tools that are
+# installed for this user, and install a missing one there, as starting Neovim would.
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/nvim-check.XXXXXX")"
+XDG_STATE_HOME="$scratch/state" XDG_CACHE_HOME="$scratch/cache"
+mkdir -p "$XDG_STATE_HOME" "$XDG_CACHE_HOME"
+export XDG_STATE_HOME XDG_CACHE_HOME
+trap 'rm -rf "$scratch"' EXIT
 
 if [ "$1" = "--tripwires" ]; then
   failed=0
